@@ -3,6 +3,9 @@ logs
 *.log
 npm-debug.log*
 
+# Local misc files
+.vscode
+
 # Dependencies
 node_modules
 
@@ -21,6 +24,7 @@ dist-ssr
 *.tsbuildinfo
 .vite
 coverage
+.playwright-cli
 *.local
 tmp/
 rayfin/.env*

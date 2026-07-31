@@ -1,0 +1,14 @@
+EVALUATE
+SELECTCOLUMNS(
+    TOPN(
+        20,
+        'procore_commitments',
+        'procore_commitments'[head_created_at], DESC,
+        'procore_commitments'[head_commitment_id], ASC
+    ),
+    "srs_contract_number", 'procore_commitments'[srs_contract_number],
+    "head_company_id", 'procore_commitments'[head_company_id],
+    "title", 'procore_commitments'[title],
+    "head_description", 'procore_commitments'[head_description],
+    "line_items_total", 'procore_commitments'[line_items_total]
+)

@@ -1,5 +1,7 @@
 activeProfile: default
-
 profiles:
   default:
-    semanticModels: {}
+    semanticModels:
+      VendorRisk:
+        workspaceId: 779529dd-4f8d-4ee8-87f8-0c49e5297399
+        itemId: 0a084bf2-f2cc-4b34-8d18-6f4f9ec8d1d0
