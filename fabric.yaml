@@ -1,0 +1,5 @@
+activeProfile: default
+
+profiles:
+  default:
+    semanticModels: {}
