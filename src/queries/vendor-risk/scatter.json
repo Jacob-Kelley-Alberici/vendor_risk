@@ -1,0 +1,23 @@
+{
+  "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
+  "width": "container",
+  "height": "container",
+  "padding": { "left": 10, "right": 12, "top": 8, "bottom": 4 },
+  "mark": { "type": "circle", "opacity": 0.82, "stroke": "#ffffff", "strokeWidth": 1.2 },
+  "encoding": {
+    "x": { "field": "entryTime", "type": "quantitative", "title": "CO Entry Time", "axis": { "format": ".0%", "grid": true }, "scale": { "domain": [-0.1, 1.1], "nice": false } },
+    "y": { "field": "changeRate", "type": "quantitative", "title": "Contract Change Rate", "axis": { "format": ".0%", "grid": true }, "scale": { "domain": [-0.1, 1.1], "nice": false } },
+    "size": { "field": "commitmentValueRounded", "type": "quantitative", "legend": null, "scale": { "range": [35, 1600] } },
+    "color": { "field": "attention", "type": "nominal", "legend": null, "scale": { "domain": ["0-Not Classified", "1-Low", "2-Medium", "3-High"], "range": ["#a6a6a6", "#2d972f", "#dd9e32", "#b31b1b"] } },
+    "tooltip": [
+      { "field": "vendorName", "type": "nominal", "title": "Vendor" },
+      { "field": "division", "type": "nominal", "title": "Division" },
+      { "field": "contractCount", "type": "quantitative", "title": "Contracts" },
+      { "field": "alarmingCcoCount", "type": "quantitative", "title": "Alarming COs" },
+      { "field": "totalCcoCount", "type": "quantitative", "title": "Total COs" },
+      { "field": "commitmentValue", "type": "quantitative", "title": "Contract Value", "format": "$,.0f" },
+      { "field": "entryTime", "type": "quantitative", "title": "Entry Time", "format": ".0%" },
+      { "field": "changeRate", "type": "quantitative", "title": "Change Rate", "format": ".0%" }
+    ]
+  }
+}

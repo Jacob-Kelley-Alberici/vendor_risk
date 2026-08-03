@@ -1,0 +1,30 @@
+DEFINE
+    VAR _VendorFilter = TREATAS({__VENDOR_KEY__}, 'CCO_Fact'[vendor_company_key])
+EVALUATE
+    TOPN(
+        1000,
+        SUMMARIZECOLUMNS(
+            'CCO_Fact'[vendor_name],
+            'CCO_Fact'[job_sub_job],
+            'CCO_Fact'[head_created_at],
+            'CCO_Fact'[head_created_by],
+            'CCO_Fact'[timeline],
+            'CCO_Fact'[grand_total],
+            'CCO_Fact'[change_reason_list],
+            'CCO_Fact'[scope_list],
+            _VendorFilter,
+            "Is Alarming",
+                INT(
+                    CALCULATE(
+                        COUNTROWS('CCO_Scope_Reason_Map'),
+                        'CCO_Scope_Reason_Map'[change_event_scope] = "in_scope",
+                        'CCO_Scope_Reason_Map'[change_event_change_reason] IN {
+                            "Administrative", "Changed Field Condition", "Damages",
+                            "Field Condition", "Inspection Result", "Other", "Unknown"
+                        }
+                    ) > 0
+                )
+        ),
+        [Is Alarming], DESC,
+        'CCO_Fact'[head_created_at], DESC
+    )

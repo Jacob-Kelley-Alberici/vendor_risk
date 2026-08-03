@@ -1,0 +1,57 @@
+import type { ColumnDef } from "@microsoft/fabric-visuals-core";
+import attentionQuery from "./attention-summary.dax?raw";
+import filterOptionsQuery from "./filter-options.dax?raw";
+import summaryQuery from "./dashboard-summary.dax?raw";
+import vendorQuery from "./vendor-risk.dax?raw";
+import ccoDetailQuery from "./vendor-cco-detail.dax?raw";
+import projectCcoDetailQuery from "./project-cco-detail.dax?raw";
+import scatterSpec from "./scatter.json";
+import donutSpec from "./attention-donut.json";
+
+export type DashboardMode = "project" | "vendor";
+export interface DashboardFilters { companies: string[]; divisions: string[]; projects: string[]; }
+
+const allValues = (column: string) => `ALL(${column})`;
+function literalList(values: string[], column: string, numeric = false): string {
+  if (values.length === 0) return allValues(column);
+  return `{${values.map((value) => numeric ? value : `"${value.replaceAll('"', '""')}"`).join(", ")}}`;
+}
+function applyFilters(query: string, filters: DashboardFilters, mode: DashboardMode): string {
+  const effectiveMode = mode === "project" && filters.projects.length === 0 ? "vendor" : mode;
+  const measures = effectiveMode === "project"
+    ? ["[Selected Vendor Project Commitment Value]", "SUM('Vendor_Project_Summary'[unique_commitments])", "[Filtered CCO Count]", "CALCULATE([Filtered CCO Count], REMOVEFILTERS('Dim_Scope'), REMOVEFILTERS('Dim_change_reason'))", "[Filtered CCO Line Amount Project]", "[Filtered Project Contract Increase %]"]
+    : ["[Selected Vendor Commitment Value]", "[Unique Commitments]", "[CCO Count]", "CALCULATE([CCO Count], REMOVEFILTERS('Dim_Scope'), REMOVEFILTERS('Dim_change_reason'))", "[Filtered CCO Line Amount]", "[Filtered Contract Increase %]"];
+  return query
+    .replaceAll("__COMPANY_FILTER__", literalList(filters.companies, "'Dim_Company'[head_company_id]", true))
+    .replaceAll("__DIVISION_FILTER__", literalList(filters.divisions, "'Dim_Vendor'[division_code]", true))
+    .replaceAll("__PROJECT_FILTER__", literalList(filters.projects, "'Dim_Project'[head_project_id]", true))
+    .replaceAll("__COMMITMENT_VALUE__", measures[0]).replaceAll("__CONTRACT_COUNT__", measures[1])
+    .replaceAll("__CCO_COUNT__", measures[2]).replaceAll("__TOTAL_CCO_COUNT__", measures[3])
+    .replaceAll("__CO_VALUE__", measures[4]).replaceAll("__PERCENT_INCREASE__", measures[5]);
+}
+export const vendorRiskColumnMetadata: Record<string, ColumnDef> = {
+  "Dim_Vendor[vendor_company_key]": { name: "vendorKey", displayName: "Vendor Key" }, "Dim_Vendor[vendor_name]": { name: "vendorName", displayName: "Name" },
+  "Dim_Vendor[division_code]": { name: "division", displayName: "Division" }, "Dim_Vendor[Risk Sort Label]": { name: "attention", displayName: "Attention" },
+  "[Commitment Value]": { name: "commitmentValue", displayName: "Contract Value", format: "$#,##0;($#,##0);-" }, "[Contract Count]": { name: "contractCount", displayName: "# Contracts", format: "0" },
+  "[Alarming CO Count]": { name: "alarmingCcoCount", displayName: "Alarming COs", format: "0" }, "[Total CO Count]": { name: "totalCcoCount", displayName: "Total COs", format: "0" }, "[CO Value]": { name: "coValue", displayName: "CO Value", format: "$#,##0;($#,##0);-" },
+  "[Percent Increase]": { name: "percentIncrease", displayName: "% Increase", format: "0.0%;-0.0%;-" }, "[Entry Time]": { name: "entryTime", displayName: "Avg Entry Time", format: "0%" },
+  "[Change Rate]": { name: "changeRate", displayName: "Change Rate", format: "0%" }, "[Passes Sample]": { name: "passesSample", displayName: "Passes Sample" },
+};
+export function vendorRisk(filters: DashboardFilters, mode: DashboardMode) { return { connection: "VendorRisk", query: applyFilters(vendorQuery, filters, mode), columnMetadata: vendorRiskColumnMetadata, vegaLiteSpec: scatterSpec }; }
+export function dashboardSummary(filters: DashboardFilters) { return { connection: "VendorRisk", query: applyFilters(summaryQuery, filters, "vendor"), columnMetadata: {} }; }
+export const attentionSummaryColumnMetadata: Record<string, ColumnDef> = {
+  "Dim_Vendor[Risk Sort Label]": { name: "attention", displayName: "Attention" },
+  "[Vendor Count]": { name: "vendorCount", displayName: "Vendors", format: "0" },
+};
+export function attentionSummary(filters: DashboardFilters) { return { connection: "VendorRisk", query: applyFilters(attentionQuery, filters, "vendor"), columnMetadata: attentionSummaryColumnMetadata, vegaLiteSpec: donutSpec }; }
+export function vendorCcoDetail(filters: DashboardFilters, mode: DashboardMode, vendorKey: string | undefined) {
+  const useProjectDetail = mode === "project" && filters.projects.length > 0;
+  const projectValues = filters.projects.length ? literalList(filters.projects, "'CCO_line_item_project_fact'[head_project_id]", true) : allValues("'CCO_line_item_project_fact'[head_project_id]");
+  const vendorLiteral = vendorKey ? `"${vendorKey.replaceAll('"', '""')}"` : "";
+  return {
+    connection: "VendorRisk",
+    query: vendorKey ? (useProjectDetail ? projectCcoDetailQuery.replaceAll("__VENDOR_KEY__", vendorLiteral).replaceAll("__PROJECT_FILTER__", projectValues) : ccoDetailQuery.replaceAll("__VENDOR_KEY__", vendorLiteral)) : "",
+    columnMetadata: {},
+  };
+}
+export function filterOptions() { return { connection: "VendorRisk", query: filterOptionsQuery, columnMetadata: {} }; }

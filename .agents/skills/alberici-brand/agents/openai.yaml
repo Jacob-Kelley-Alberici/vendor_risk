@@ -1,0 +1,4 @@
+interface:
+  display_name: "Alberici Brand"
+  short_description: "Apply the Alberici app visual standards"
+  default_prompt: "Apply the Alberici brand standards to this app."

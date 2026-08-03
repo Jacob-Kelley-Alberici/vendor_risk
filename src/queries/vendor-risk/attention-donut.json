@@ -1,0 +1,11 @@
+{
+  "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
+  "width": "container",
+  "height": "container",
+  "mark": { "type": "arc", "innerRadius": 92, "stroke": "#ffffff", "strokeWidth": 2 },
+  "encoding": {
+    "theta": { "field": "vendorCount", "type": "quantitative" },
+    "color": { "field": "attention", "type": "nominal", "legend": null, "scale": { "domain": ["1-Low", "2-Medium", "3-High"], "range": ["#2d972f", "#dd9e32", "#b31b1b"] } },
+    "tooltip": [{ "field": "attention", "type": "nominal", "title": "Attention" }, { "field": "vendorCount", "type": "quantitative", "title": "Vendors" }]
+  }
+}
