@@ -7,7 +7,7 @@
   "encoding": {
     "x": { "field": "entryTime", "type": "quantitative", "title": "CO Entry Time", "axis": { "format": ".0%", "grid": true }, "scale": { "domain": [-0.1, 1.1], "nice": false } },
     "y": { "field": "changeRate", "type": "quantitative", "title": "Contract Change Rate", "axis": { "format": ".0%", "grid": true }, "scale": { "domain": [-0.1, 1.1], "nice": false } },
-    "size": { "field": "commitmentValueRounded", "type": "quantitative", "legend": { "title": "Contract Value", "format": "$,.0f", "tickCount": 3 }, "scale": { "range": [35, 1600] } },
+    "size": { "field": "commitmentValueRounded", "type": "quantitative", "legend": null, "scale": { "range": [35, 1600] } },
     "color": { "field": "attention", "type": "nominal", "legend": null, "scale": { "domain": ["0-Not Classified", "1-Low", "2-Medium", "3-High"], "range": ["#a6a6a6", "#2d972f", "#dd9e32", "#b31b1b"] } },
     "tooltip": [
       { "field": "vendorName", "type": "nominal", "title": "Vendor" },

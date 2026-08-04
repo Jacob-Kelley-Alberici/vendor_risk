@@ -1,0 +1,16 @@
+DEFINE
+    VAR _QualifiedScope = TREATAS({"in_scope"}, 'Dim_Scope'[change_event_scope])
+    VAR _QualifiedReasons = TREATAS({"Administrative", "Changed Field Condition", "Damages", "Field Condition", "Inspection Result", "Other", "Unknown"}, 'Dim_change_reason'[change_event_change_reason])
+    VAR _IncludedVendors = FILTER(ALL('Dim_Vendor'[vendor_name]), NOT CONTAINSSTRING('Dim_Vendor'[vendor_name], "Flintco") && NOT CONTAINSSTRING('Dim_Vendor'[vendor_name], "Alberici") && NOT CONTAINSSTRING('Dim_Vendor'[vendor_name], "Hillsdale") && NOT CONTAINSSTRING('Dim_Vendor'[vendor_name], "Filanc") && NOT CONTAINSSTRING('Dim_Vendor'[vendor_name], "Leonard Masonry"))
+    VAR _CompanyFilter = TREATAS(__COMPANY_FILTER__, 'Dim_Company'[head_company_id])
+    VAR _DivisionFilter = TREATAS(__DIVISION_FILTER__, 'Dim_Vendor'[division_code])
+    VAR _ProjectFilter = TREATAS(__PROJECT_FILTER__, 'Dim_Project'[head_project_id])
+    VAR _SelectedVendors = TREATAS(__VENDOR_FILTER__, 'Dim_Vendor'[vendor_company_key])
+EVALUATE
+    SUMMARIZECOLUMNS(
+        'Dim_Vendor'[vendor_company_key], 'Dim_Vendor'[vendor_name], 'Dim_Vendor'[division_code], 'Dim_Vendor'[Risk Sort Label],
+        _QualifiedScope, _QualifiedReasons, _IncludedVendors, _CompanyFilter, _DivisionFilter, _ProjectFilter, _SelectedVendors,
+        "Commitment Value", __COMMITMENT_VALUE__, "Contract Count", __CONTRACT_COUNT__, "Alarming CO Count", __CCO_COUNT__, "Total CO Count", __TOTAL_CCO_COUNT__,
+        "CO Value", __CO_VALUE__, "Percent Increase", __PERCENT_INCREASE__, "Entry Time", [Mean Submission Time], "Change Rate", [CCO Commitment Rate], "Passes Sample", [Passes Minimum Sample Size]
+    )
+ORDER BY 'Dim_Vendor'[vendor_name] ASC

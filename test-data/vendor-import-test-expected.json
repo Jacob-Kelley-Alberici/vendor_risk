@@ -1,0 +1,77 @@
+{
+  "sourceFile": "vendor-import-test.xlsx",
+  "cases": [
+    {
+      "input": "Sachs Electric Company",
+      "expectedStatus": "exact_match",
+      "expectedVendorName": "Sachs Electric Company",
+      "expectedVendorKey": "unavailable without live catalog lookup"
+    },
+    {
+      "input": "sachs electric company",
+      "expectedStatus": "normalized_match",
+      "expectedVendorName": "Sachs Electric Company",
+      "expectedVendorKey": "unavailable without live catalog lookup"
+    },
+    {
+      "input": "  B & S Metal Sales, Inc.  ",
+      "expectedStatus": "normalized_match",
+      "expectedVendorName": "B & S Metal Sales, Inc.",
+      "expectedVendorKey": "unavailable without live catalog lookup"
+    },
+    {
+      "input": "Allied   Steel Construction Co., LLC",
+      "expectedStatus": "normalized_match",
+      "expectedVendorName": "Allied Steel Construction Co., LLC",
+      "expectedVendorKey": "unavailable without live catalog lookup"
+    },
+    {
+      "input": "3G Drywall LLC",
+      "expectedStatus": "normalized_match",
+      "expectedVendorName": "3G Drywall, LLC",
+      "expectedVendorKey": "unavailable without live catalog lookup"
+    },
+    {
+      "input": "4MC Enterprises LLC",
+      "expectedStatus": "normalized_match",
+      "expectedVendorName": "4MC Enterprises, LLC",
+      "expectedVendorKey": "unavailable without live catalog lookup"
+    },
+    {
+      "input": "Alliance Steel Inc",
+      "expectedStatus": "normalized_match",
+      "expectedVendorName": "Alliance Steel, Inc.",
+      "expectedVendorKey": "unavailable without live catalog lookup"
+    },
+    {
+      "input": "Sachs Electic Company",
+      "expectedStatus": "fuzzy_match",
+      "expectedVendorName": "Sachs Electric Company",
+      "expectedVendorKey": "unavailable without live catalog lookup"
+    },
+    {
+      "input": "Alliance Steel",
+      "expectedStatus": "ambiguous",
+      "expectedVendorName": null,
+      "expectedVendorKey": "unavailable without live catalog lookup"
+    },
+    {
+      "input": "Definitely Not A Vendor LLC",
+      "expectedStatus": "unmatched",
+      "expectedVendorName": null,
+      "expectedVendorKey": "unavailable without live catalog lookup"
+    },
+    {
+      "input": "Sachs Electric Company",
+      "expectedStatus": "duplicate",
+      "expectedVendorName": "Sachs Electric Company",
+      "expectedVendorKey": "unavailable without live catalog lookup"
+    },
+    {
+      "input": "",
+      "expectedStatus": "ignored_empty",
+      "expectedVendorName": null,
+      "expectedVendorKey": "unavailable without live catalog lookup"
+    }
+  ]
+}

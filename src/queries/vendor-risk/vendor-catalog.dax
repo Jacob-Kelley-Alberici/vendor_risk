@@ -1,0 +1,11 @@
+DEFINE
+    VAR _CompanyFilter = TREATAS(__COMPANY_FILTER__, 'Dim_Vendor'[head_company_id])
+EVALUATE
+    SUMMARIZECOLUMNS(
+        'Dim_Vendor'[vendor_company_key],
+        'Dim_Vendor'[vendor_name],
+        'Dim_Vendor'[division_code],
+        'Dim_Vendor'[division_final_long],
+        _CompanyFilter
+    )
+ORDER BY 'Dim_Vendor'[division_code] ASC, 'Dim_Vendor'[vendor_name] ASC
