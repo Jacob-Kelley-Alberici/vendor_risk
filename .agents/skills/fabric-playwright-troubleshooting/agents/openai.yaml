@@ -1,0 +1,4 @@
+interface:
+  display_name: "Fabric Playwright Troubleshooting"
+  short_description: "Validate and repair Fabric portal embeds with Playwright."
+  default_prompt: "Troubleshoot and validate this Fabric app through its persistent Playwright portal session."

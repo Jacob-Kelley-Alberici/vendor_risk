@@ -1,4 +1,5 @@
 import type { ColumnDef } from "@microsoft/fabric-visuals-core";
+import type { VisualizationSpec } from "@microsoft/fabric-visuals";
 import attentionQuery from "./attention-summary.dax?raw";
 import filterOptionsQuery from "./filter-options.dax?raw";
 import summaryQuery from "./dashboard-summary.dax?raw";
@@ -12,6 +13,8 @@ import teamVendorQuery from "./team-vendor-risk.dax?raw";
 
 export type DashboardMode = "project" | "vendor";
 export interface DashboardFilters { companies: string[]; divisions: string[]; projects: string[]; }
+const typedScatterSpec = scatterSpec as VisualizationSpec;
+const typedDonutSpec = donutSpec as VisualizationSpec;
 
 const allValues = (column: string) => `ALL(${column})`;
 function literalList(values: string[], column: string, numeric = false): string {
@@ -40,15 +43,15 @@ export const vendorRiskColumnMetadata: Record<string, ColumnDef> = {
   "[Percent Increase]": { name: "percentIncrease", displayName: "% Increase", format: "0.0%;-0.0%;-" }, "[Entry Time]": { name: "entryTime", displayName: "Avg Entry Time", format: "0%" },
   "[Change Rate]": { name: "changeRate", displayName: "Change Rate", format: "0%" }, "[Passes Sample]": { name: "passesSample", displayName: "Passes Sample" },
 };
-export function vendorRisk(filters: DashboardFilters, mode: DashboardMode) { return { connection: "VendorRisk", query: applyFilters(vendorQuery, filters, mode), columnMetadata: vendorRiskColumnMetadata, vegaLiteSpec: scatterSpec }; }
-export function teamVendorRisk(vendorKeys: string[]) { const filters: DashboardFilters = { companies: [], divisions: [], projects: [] }; return { connection: "VendorRisk", query: applyFilters(teamVendorQuery, filters, "vendor", vendorKeys), columnMetadata: vendorRiskColumnMetadata, vegaLiteSpec: scatterSpec }; }
+export function vendorRisk(filters: DashboardFilters, mode: DashboardMode) { return { connection: "VendorRisk", query: applyFilters(vendorQuery, filters, mode), columnMetadata: vendorRiskColumnMetadata, vegaLiteSpec: typedScatterSpec }; }
+export function teamVendorRisk(vendorKeys: string[]) { const filters: DashboardFilters = { companies: [], divisions: [], projects: [] }; return { connection: "VendorRisk", query: applyFilters(teamVendorQuery, filters, "vendor", vendorKeys), columnMetadata: vendorRiskColumnMetadata, vegaLiteSpec: typedScatterSpec }; }
 export function vendorCatalog(companyIds: string[]) { return { connection: "VendorRisk", query: vendorCatalogQuery.replaceAll("__COMPANY_FILTER__", literalList(companyIds, "'Dim_Vendor'[head_company_id]", true)), columnMetadata: {} }; }
 export function dashboardSummary(filters: DashboardFilters) { return { connection: "VendorRisk", query: applyFilters(summaryQuery, filters, "vendor"), columnMetadata: {} }; }
 export const attentionSummaryColumnMetadata: Record<string, ColumnDef> = {
   "Dim_Vendor[Risk Sort Label]": { name: "attention", displayName: "Attention" },
   "[Vendor Count]": { name: "vendorCount", displayName: "Vendors", format: "0" },
 };
-export function attentionSummary(filters: DashboardFilters) { return { connection: "VendorRisk", query: applyFilters(attentionQuery, filters, "vendor"), columnMetadata: attentionSummaryColumnMetadata, vegaLiteSpec: donutSpec }; }
+export function attentionSummary(filters: DashboardFilters) { return { connection: "VendorRisk", query: applyFilters(attentionQuery, filters, "vendor"), columnMetadata: attentionSummaryColumnMetadata, vegaLiteSpec: typedDonutSpec }; }
 export function vendorCcoDetail(filters: DashboardFilters, mode: DashboardMode, vendorKey: string | undefined) {
   const useProjectDetail = mode === "project" && filters.projects.length > 0;
   const projectValues = filters.projects.length ? literalList(filters.projects, "'CCO_line_item_project_fact'[head_project_id]", true) : allValues("'CCO_line_item_project_fact'[head_project_id]");

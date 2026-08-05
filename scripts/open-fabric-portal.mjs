@@ -43,7 +43,8 @@ const env = found.reduce((acc, file) => ({ ...parseEnvFile(file), ...acc }), {})
 const portal = (env.VITE_FABRIC_PORTAL_URL || '').replace(/\/$/, '');
 const ws = env.VITE_FABRIC_WORKSPACE_ID;
 const item = env.VITE_FABRIC_ITEM_ID;
-const dev = process.env.DEV_URL || 'http://localhost:5173';
+const devPort = process.env.DEV_PORT || '5173';
+const dev = process.env.DEV_URL || `http://localhost:${devPort}`;
 
 if (!portal || !ws || !item) {
     console.error(

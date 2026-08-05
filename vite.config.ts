@@ -13,6 +13,7 @@ import license from "rollup-plugin-license";
 import { resolve } from 'path';
 
 const projectRoot = process.env.PROJECT_ROOT || import.meta.dirname
+const devPort = Number(process.env.DEV_PORT ?? 5173);
 
 // Dev-only middleware: makes the local Vite server compatible with browsers that
 // enforce Local Network Access (LNA) checks when a public origin (the Fabric portal)
@@ -48,6 +49,10 @@ export default defineConfig({
         tailwindcss(),
         localNetworkAccessPlugin,
     ],
+    server: {
+        port: devPort,
+        strictPort: true,
+    },
     resolve: {
         alias: {
             '@': resolve(projectRoot, 'src'),
