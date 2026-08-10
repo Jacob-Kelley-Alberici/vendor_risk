@@ -1,5 +1,5 @@
-import type { ColumnDef } from "@microsoft/fabric-visuals-core";
 import type { VisualizationSpec } from "@microsoft/fabric-visuals";
+import type { ColumnMetadataMap } from "@/lib/to-data-table";
 import attentionQuery from "./attention-summary.dax?raw";
 import filterOptionsQuery from "./filter-options.dax?raw";
 import summaryQuery from "./dashboard-summary.dax?raw";
@@ -28,14 +28,47 @@ function applyFilters(query: string, filters: DashboardFilters, mode: DashboardM
     : ["[Selected Vendor Commitment Value]", "[Unique Commitments]", "[CCO Count]", "CALCULATE([CCO Count], REMOVEFILTERS('Dim_Scope'), REMOVEFILTERS('Dim_change_reason'))", "[Filtered CCO Line Amount]", "[Filtered Contract Increase %]"];
   return query
     .replaceAll("__COMPANY_FILTER__", literalList(filters.companies, "'Dim_Company'[head_company_id]", true))
-    .replaceAll("__DIVISION_FILTER__", literalList(filters.divisions, "'Dim_Vendor'[division_code]", true))
+    .replaceAll("__DIVISION_FILTER__", literalList(filters.divisions, "'Dim_Vendor'[division_code]"))
     .replaceAll("__PROJECT_FILTER__", literalList(filters.projects, "'Dim_Project'[head_project_id]", true))
     .replaceAll("__VENDOR_FILTER__", literalList(vendorKeys, "'Dim_Vendor'[vendor_company_key]"))
     .replaceAll("__COMMITMENT_VALUE__", measures[0]).replaceAll("__CONTRACT_COUNT__", measures[1])
     .replaceAll("__CCO_COUNT__", measures[2]).replaceAll("__TOTAL_CCO_COUNT__", measures[3])
     .replaceAll("__CO_VALUE__", measures[4]).replaceAll("__PERCENT_INCREASE__", measures[5]);
 }
-export const vendorRiskColumnMetadata: Record<string, ColumnDef> = {
+
+function cloneScatterSpec(): VisualizationSpec {
+  return structuredClone(typedScatterSpec);
+}
+
+function scatterWithPercentAxisDomain(domain: [number, number]): VisualizationSpec {
+  const spec = cloneScatterSpec() as VisualizationSpec & {
+    encoding?: {
+      x?: { axis?: Record<string, unknown>; scale?: Record<string, unknown> };
+      y?: { axis?: Record<string, unknown>; scale?: Record<string, unknown> };
+      opacity?: Record<string, unknown>;
+      strokeWidth?: Record<string, unknown>;
+    };
+  };
+
+  if (spec.encoding?.x) {
+    spec.encoding.x.axis = { ...(spec.encoding.x.axis ?? {}), values: [0, 0.2, 0.4, 0.6, 0.8, 1] };
+    spec.encoding.x.scale = { ...(spec.encoding.x.scale ?? {}), domain, nice: false };
+  }
+
+  if (spec.encoding?.y) {
+    spec.encoding.y.axis = { ...(spec.encoding.y.axis ?? {}), values: [0, 0.2, 0.4, 0.6, 0.8, 1] };
+    spec.encoding.y.scale = { ...(spec.encoding.y.scale ?? {}), domain, nice: false };
+  }
+
+  spec.encoding = {
+    ...(spec.encoding ?? {}),
+    opacity: { field: "rowOpacity", type: "quantitative", legend: null },
+    strokeWidth: { field: "rowStrokeWidth", type: "quantitative", legend: null },
+  };
+
+  return spec;
+}
+export const vendorRiskColumnMetadata: ColumnMetadataMap = {
   "Dim_Vendor[vendor_company_key]": { name: "vendorKey", displayName: "Vendor Key" }, "Dim_Vendor[vendor_name]": { name: "vendorName", displayName: "Name" },
   "Dim_Vendor[division_code]": { name: "division", displayName: "Division" }, "Dim_Vendor[Risk Sort Label]": { name: "attention", displayName: "Attention" },
   "[Commitment Value]": { name: "commitmentValue", displayName: "Contract Value", format: "$#,##0;($#,##0);-" }, "[Contract Count]": { name: "contractCount", displayName: "# Contracts", format: "0" },
@@ -43,11 +76,26 @@ export const vendorRiskColumnMetadata: Record<string, ColumnDef> = {
   "[Percent Increase]": { name: "percentIncrease", displayName: "% Increase", format: "0.0%;-0.0%;-" }, "[Entry Time]": { name: "entryTime", displayName: "Avg Entry Time", format: "0%" },
   "[Change Rate]": { name: "changeRate", displayName: "Change Rate", format: "0%" }, "[Passes Sample]": { name: "passesSample", displayName: "Passes Sample" },
 };
-export function vendorRisk(filters: DashboardFilters, mode: DashboardMode) { return { connection: "VendorRisk", query: applyFilters(vendorQuery, filters, mode), columnMetadata: vendorRiskColumnMetadata, vegaLiteSpec: typedScatterSpec }; }
-export function teamVendorRisk(vendorKeys: string[]) { const filters: DashboardFilters = { companies: [], divisions: [], projects: [] }; return { connection: "VendorRisk", query: applyFilters(teamVendorQuery, filters, "vendor", vendorKeys), columnMetadata: vendorRiskColumnMetadata, vegaLiteSpec: typedScatterSpec }; }
+export function vendorRisk(filters: DashboardFilters, mode: DashboardMode) {
+  return {
+    connection: "VendorRisk",
+    query: applyFilters(vendorQuery, filters, mode),
+    columnMetadata: vendorRiskColumnMetadata,
+    vegaLiteSpec: scatterWithPercentAxisDomain([-0.1, 1.1]),
+  };
+}
+export function teamVendorRisk(params: { companies: string[]; vendorKeys: string[] }) {
+  const filters: DashboardFilters = { companies: params.companies, divisions: [], projects: [] };
+  return {
+    connection: "VendorRisk",
+    query: applyFilters(teamVendorQuery, filters, "vendor", params.vendorKeys),
+    columnMetadata: vendorRiskColumnMetadata,
+    vegaLiteSpec: scatterWithPercentAxisDomain([-0.2, 1.2]),
+  };
+}
 export function vendorCatalog(companyIds: string[]) { return { connection: "VendorRisk", query: vendorCatalogQuery.replaceAll("__COMPANY_FILTER__", literalList(companyIds, "'Dim_Vendor'[head_company_id]", true)), columnMetadata: {} }; }
 export function dashboardSummary(filters: DashboardFilters) { return { connection: "VendorRisk", query: applyFilters(summaryQuery, filters, "vendor"), columnMetadata: {} }; }
-export const attentionSummaryColumnMetadata: Record<string, ColumnDef> = {
+export const attentionSummaryColumnMetadata: ColumnMetadataMap = {
   "Dim_Vendor[Risk Sort Label]": { name: "attention", displayName: "Attention" },
   "[Vendor Count]": { name: "vendorCount", displayName: "Vendors", format: "0" },
 };

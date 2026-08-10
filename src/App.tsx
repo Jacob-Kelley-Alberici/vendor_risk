@@ -1,45 +1,554 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { VegaVisual, useCssTheme } from "@microsoft/fabric-visuals";
-import type { DataTable } from "@microsoft/fabric-visuals-core";
-import { BarChart3, Check, ChevronDown, CircleHelp, RotateCcw, Search, ShieldAlert, Target, Users, X } from "lucide-react";
+import type { DataTable, InteractionEvent } from "@microsoft/fabric-visuals-core";
+import { BarChart3, Check, ChevronDown, CircleHelp, MoonStar, RotateCcw, Search, ShieldAlert, SunMedium, Target, Users, X } from "lucide-react";
 import { AuthGate } from "@/components/auth-gate.component";
-import { VendorCcoTooltip, type HoveredVendor } from "@/components/vendor-cco-tooltip";
+import { CompanyLogo } from "@/components/company-logo";
+import { DashboardGuide } from "@/components/dashboard-guide";
+import { PageHeader } from "@/components/page-header";
 import { TeamBuilderPage } from "@/components/team-builder-page";
+import { VendorCcoTooltip, type HoveredVendor } from "@/components/vendor-cco-tooltip";
 import { VendorAnalyticsTable, type VendorAnalyticsRow } from "@/components/vendor-analytics-table";
 import { useSemanticModelQuery } from "@/hooks/use-semantic-model-query";
+import { useAppTheme } from "@/hooks/use-theme";
+import { toDataTable, toRecordRows } from "@/lib/to-data-table";
+import { decorateScatterTable, getMatchingVendorKeys, getVendorKeyFromInteraction, rankVendorRows } from "@/lib/vendor-analytics-state";
 import { attentionSummary, dashboardSummary, filterOptions, type DashboardFilters, type DashboardMode, vendorCcoDetail, vendorRisk } from "@/queries/vendor-risk";
 
-const emptyFilters: DashboardFilters = { companies: [], divisions: [], projects: [] };
 type Row = Record<string, unknown>;
-
-function rowsOf(table: { columns: Array<{ name: string }>; rows: unknown[][] } | undefined): Row[] { return table ? table.rows.map((row) => Object.fromEntries(table.columns.map((column, index) => [column.name, row[index]]))) : []; }
-function toDataTable(table: { columns: Array<{ name: string }>; rows: unknown[][] }, metadata: Record<string, { name: string; displayName?: string; format?: string }>): DataTable { return { columns: table.columns.map((column) => metadata[column.name] ?? { name: column.name, displayName: column.name }), rows: table.rows }; }
-function withRoundedSize(table: DataTable): DataTable { const index = table.columns.findIndex((column) => column.name === "commitmentValue"); return { columns: [...table.columns, { name: "commitmentValueRounded", displayName: "Contract Value", format: "$#,##0" }], rows: table.rows.map((row) => { const amount = Number(row[index] ?? 0); return [...row, amount > 0 ? Math.round(amount / 1000) * 1000 : null]; }) }; }
-function value(row: Row | undefined, name: string): number { return Number(row?.[`[${name}]`] ?? 0); }
-function nullableNumber(value: unknown): number | null { return value === null || value === undefined || value === "" ? null : Number(value); }
-function formatPercent(number: number | null | undefined, decimals = 0): string { return number == null || !Number.isFinite(number) ? "" : `${(number * 100).toFixed(decimals)}%`; }
-function formatNumber(number: number | null | undefined, decimals = 2): string { return number == null || !Number.isFinite(number) ? "" : new Intl.NumberFormat("en-US", { maximumFractionDigits: decimals }).format(number); }
-function attentionLabel(value: unknown): string { return String(value ?? "Not Classified").replace(/^\d-/, ""); }
-
-function MultiSelectFilter({ label, values, options, onChange }: { label: string; values: string[]; options: Row[]; onChange: (values: string[]) => void }) { const [search, setSearch] = useState(""); const matching = options.filter((option) => String(option["[Label]"]).toLowerCase().includes(search.toLowerCase())); return <div className="filter-field"><span>{label}</span><details className="filter-menu"><summary>{values.length ? `${values.length} selected` : "All"}<ChevronDown size={15} /></summary><div className="filter-popover"><label className="filter-search"><Search size={15} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={`Find ${label.toLowerCase()}`} /></label><div className="filter-options">{matching.map((option) => { const optionValue = String(option["[Value]"]); const selected = values.includes(optionValue); return <button type="button" key={optionValue} className={selected ? "selected" : ""} onClick={() => onChange(selected ? values.filter((item) => item !== optionValue) : [...values, optionValue])}><span className="check-box">{selected && <Check size={13} />}</span>{String(option["[Label]"])}</button>; })}</div>{values.length > 0 && <button type="button" className="clear-filter" onClick={() => onChange([])}>Clear selection</button>}</div></details></div>; }
-function ProjectFilter({ values, options, onChange }: { values: string[]; options: Row[]; onChange: (values: string[]) => void }) { const [search, setSearch] = useState(""); const [open, setOpen] = useState(false); const matches = options.filter((option) => String(option["[Label]"]).toLowerCase().includes(search.toLowerCase())).slice(0, 100); return <div className="filter-field project-filter"><span>Project</span><div className="project-search"><Search size={16} /><input value={search} onFocus={() => setOpen(true)} onChange={(event) => { setSearch(event.target.value); onChange([]); setOpen(true); }} placeholder="Search projects" />{values.length > 0 && <button className="clear-project" type="button" title="Clear project" onClick={() => { onChange([]); setSearch(""); setOpen(false); }}><X size={15} /></button>}{open && <div className="project-options" role="listbox">{matches.map((option) => <button type="button" key={String(option["[Value]"])} onMouseDown={(event) => event.preventDefault()} onClick={() => { onChange([String(option["[Value]"])]); setSearch(String(option["[Label]"])); setOpen(false); }}>{String(option["[Label]"])}</button>)}{matches.length === 0 && <p>No matching projects</p>}</div>}</div></div>; }
+type Page = "monitoring" | "team";
+type FilterOption = Row;
 type AttentionCount = { label: string; count: number; share: number };
-function AttentionLegend({ includeUnclassified = true, counts }: { includeUnclassified?: boolean; counts?: AttentionCount[] }) { const levels = ["Low", "Medium", "High"]; return <span className="attention-legend">{levels.map((label) => { const item = counts?.find((count) => count.label === label); return <span key={label}><i className={label.toLowerCase()} />{counts ? `${label} - ${formatNumber(item?.count ?? 0, 0)} (${formatPercent(item?.share ?? 0)})` : label}</span>; })}{includeUnclassified && <span><i className="unclassified" />Not Classified</span>}</span>; }
-function MetricCard({ label, number, icon }: { label: string; number: string; icon: React.ReactNode }) { return <article className="metric-card"><div><strong>{number}</strong><span>{label}</span></div>{icon}</article>; }
-function Guide({ onClose }: { onClose: () => void }) { return <section className="guide" aria-label="User guide"><button className="icon-button close-guide" onClick={onClose} title="Close user guide"><X size={20} /></button><h2>How to use this dashboard</h2><div className="guide-grid"><article><b>Filters</b><p>Use Company, CSI Division, and Project to focus the analysis. Qualified scope and reason criteria remain fixed.</p></article><article><b>Scatter plot</b><p>Each bubble is a vendor. Lower-left indicates lower entry time and change rate. Bubble size represents contract value.</p></article><article><b>Attention</b><p>Attention levels are fixed risk classifications. Hover a grid row to see the matching CO detail.</p></article><article><b>Views</b><p>Without a selected project, both views summarize all projects. A selected project adds its project context.</p></article></div></section>; }
 
-function Dashboard() {
-  const [filters, setFilters] = useState<DashboardFilters>(emptyFilters); const [mode, setMode] = useState<DashboardMode>("project"); const [showGuide, setShowGuide] = useState(false); const [filterReset, setFilterReset] = useState(0); const [hovered, setHovered] = useState<HoveredVendor | null>(null); const closeTooltipTimer = useRef<number | undefined>(undefined); const showTooltipTimer = useRef<number | undefined>(undefined); const pendingVendor = useRef<string | undefined>(undefined);
-  const optionRequest = filterOptions(); const vendorRequest = useMemo(() => vendorRisk(filters, mode), [filters, mode]); const summaryRequest = useMemo(() => dashboardSummary(filters), [filters]); const attentionRequest = useMemo(() => attentionSummary(filters), [filters]); const detailRequest = useMemo(() => vendorCcoDetail(filters, mode, hovered?.vendorKey), [filters, hovered?.vendorKey, mode]);
-  const options = useSemanticModelQuery(optionRequest); const vendors = useSemanticModelQuery(vendorRequest); const summary = useSemanticModelQuery(summaryRequest); const attention = useSemanticModelQuery(attentionRequest); const detail = useSemanticModelQuery(detailRequest); const theme = useCssTheme();
-  const optionRows = rowsOf(options.data?.status === "success" ? options.data.table : undefined as never); const summaryRow = rowsOf(summary.data?.status === "success" ? summary.data.table : undefined as never)[0]; const vendorTable = vendors.data?.status === "success" ? toDataTable(vendors.data.table, vendorRequest.columnMetadata) : undefined; const attentionTable = attention.data?.status === "success" ? toDataTable(attention.data.table, attentionRequest.columnMetadata) : undefined;
-  const companyOptions = optionRows.filter((row) => row["[Type]"] === "company"); const divisionOptions = optionRows.filter((row) => row["[Type]"] === "division").sort((left, right) => Number(left["[Value]"]) - Number(right["[Value]"])); const projectOptions = optionRows.filter((row) => row["[Type]"] === "project"); const selectedProject = projectOptions.find((option) => String(option["[Value]"]) === filters.projects[0]); const vendorRows = rowsOf(vendors.data?.status === "success" ? vendors.data.table : undefined as never);
-  const scatterTable = vendorTable ? withRoundedSize(vendorTable) : undefined; const donutTable = attentionTable; const attentionCounts = useMemo<AttentionCount[]>(() => { const rows = rowsOf(attention.data?.status === "success" ? attention.data.table : undefined as never); const total = rows.reduce((sum, row) => sum + Number(row["[Vendor Count]"] ?? 0), 0); return ["Low", "Medium", "High"].map((label) => { const row = rows.find((item) => attentionLabel(item["Dim_Vendor[Risk Sort Label]"]) === label); const count = Number(row?.["[Vendor Count]"] ?? 0); return { label, count, share: total ? count / total : 0 }; }); }, [attention.data]);
-  const detailRows = useMemo(() => rowsOf(detail.data?.status === "success" ? detail.data.table : undefined as never).sort((left, right) => Number(right["[Is Alarming]"]) - Number(left["[Is Alarming]"]) || String(right[mode === "project" ? "CCO_line_item_project_fact[head_created_at]" : "CCO_Fact[head_created_at]"] ?? "").localeCompare(String(left[mode === "project" ? "CCO_line_item_project_fact[head_created_at]" : "CCO_Fact[head_created_at]"] ?? ""))), [detail.data, mode]);
-  const gridRows = useMemo<VendorAnalyticsRow[]>(() => vendorRows.map((row) => ({ _id: String(row["Dim_Vendor[vendor_company_key]"]), vendorKey: String(row["Dim_Vendor[vendor_company_key]"]), vendorName: String(row["Dim_Vendor[vendor_name]"] ?? "-"), division: String(row["Dim_Vendor[division_code]"] ?? "-"), attention: attentionLabel(row["Dim_Vendor[Risk Sort Label]"]), commitmentValue: nullableNumber(row["[Commitment Value]"]), contractCount: nullableNumber(row["[Contract Count]"]), alarmingCcoCount: nullableNumber(row["[Alarming CO Count]"]), totalCcoCount: nullableNumber(row["[Total CO Count]"]), coValue: nullableNumber(row["[CO Value]"]), percentIncrease: nullableNumber(row["[Percent Increase]"]), entryTime: nullableNumber(row["[Entry Time]"]), changeRate: nullableNumber(row["[Change Rate]"]) })), [vendorRows]);
-  const loading = vendors.isLoading || summary.isLoading || attention.isLoading; const tooltipMode: DashboardMode = mode === "project" && filters.projects.length > 0 ? "project" : "vendor";
-  const cancelTooltipClose = () => { if (closeTooltipTimer.current) window.clearTimeout(closeTooltipTimer.current); }; const cancelTooltipShow = () => { if (showTooltipTimer.current) window.clearTimeout(showTooltipTimer.current); pendingVendor.current = undefined; }; const scheduleTooltipClose = () => { cancelTooltipShow(); cancelTooltipClose(); closeTooltipTimer.current = window.setTimeout(() => setHovered(null), 180); }; useEffect(() => () => { cancelTooltipClose(); cancelTooltipShow(); }, []);
-  const handleGridHover = (event: React.PointerEvent<HTMLDivElement>) => { cancelTooltipClose(); const target = (event.target as HTMLElement).closest<HTMLElement>("[data-vendor-key]"); if (!target?.dataset.vendorKey || hovered?.vendorKey === target.dataset.vendorKey || pendingVendor.current === target.dataset.vendorKey) return; cancelTooltipShow(); setHovered(null); const next = { vendorKey: target.dataset.vendorKey, vendorName: target.dataset.vendorName ?? "Vendor", x: event.clientX, y: event.clientY }; pendingVendor.current = next.vendorKey; showTooltipTimer.current = window.setTimeout(() => { pendingVendor.current = undefined; setHovered(next); }, 1000); };
-  return <main className="dashboard-shell"><header className="topbar"><div className="brand"><div className="brand-mark">A</div><div><h1>Vendor CCO Analytics</h1><p>{summaryRow?.["[Refresh Date]"] ? String(summaryRow["[Refresh Date]"]) : "Loading data date..."}</p></div></div><div className="header-actions"><button className="help-button" onClick={() => setShowGuide((open) => !open)}><CircleHelp size={21} /> User Guide</button><button className="reset-button" onClick={() => { setFilters(emptyFilters); setFilterReset((current) => current + 1); }}><RotateCcw size={17} /> Reset filters</button></div></header>{showGuide && <Guide onClose={() => setShowGuide(false)} />}<section className="toolbar"><div className="view-tabs"><button className={mode === "project" ? "active" : ""} onClick={() => setMode("project")}>Project View</button><button className={mode === "vendor" ? "active" : ""} onClick={() => setMode("vendor")}>Vendor View</button></div><div className="filters"><MultiSelectFilter label="Company" values={filters.companies} options={companyOptions} onChange={(companies) => setFilters((current) => ({ ...current, companies }))} /><MultiSelectFilter label="CSI Division" values={filters.divisions} options={divisionOptions} onChange={(divisions) => setFilters((current) => ({ ...current, divisions }))} /><ProjectFilter key={filterReset} values={filters.projects} options={projectOptions} onChange={(projects) => setFilters((current) => ({ ...current, projects }))} /></div></section><section className="content-grid"><article className="chart-panel"><div className="panel-heading"><div><h2>Submission Time vs Change Rate</h2>{selectedProject && <p className="chart-subtitle">{String(selectedProject["[Label]"])}</p>}</div></div>{scatterTable ? <div className="scatter-wrap"><VegaVisual spec={vendorRequest.vegaLiteSpec} data={scatterTable} theme={theme} capabilities={{ disableNiceAxisBounds: true }} /></div> : <p className="state-message">{loading ? "Loading vendor analysis..." : "No vendors matched the current filters."}</p>}</article><aside className="summary-panel"><div className="metric-grid"><MetricCard label="Plotted Vendors" number={formatNumber(value(summaryRow, "Plotted Vendors"), 0)} icon={<Users />} /><MetricCard label="High Attention" number={formatNumber(value(summaryRow, "High Attention"), 0)} icon={<ShieldAlert />} /><MetricCard label="Avg Entry Time" number={formatPercent(value(summaryRow, "Average Entry Time"))} icon={<BarChart3 />} /><MetricCard label="Avg Change Rate" number={formatPercent(value(summaryRow, "Average Change Rate"))} icon={<Target />} /></div><article className="donut-panel"><div className="panel-heading"><h2>Monitoring Summary</h2><AttentionLegend includeUnclassified={false} counts={attentionCounts} /></div>{donutTable ? <div className="donut-wrap"><VegaVisual spec={attentionRequest.vegaLiteSpec} data={donutTable} theme={theme} /></div> : <p className="state-message">Loading summary...</p>}</article></aside></section><section className="table-panel"><h2>{mode === "vendor" ? "Vendor Data: Historical" : "Vendor Data"}</h2>{gridRows.length ? <div className="data-grid-shell" onPointerMove={handleGridHover} onPointerLeave={scheduleTooltipClose}><VendorAnalyticsTable rows={gridRows} pageSize={25} /></div> : <p className="state-message">{vendors.error?.message ?? "Loading vendor data..."}</p>}</section>{hovered && <VendorCcoTooltip hovered={hovered} detail={detailRows} loading={detail.isLoading} mode={tooltipMode} onPointerEnter={cancelTooltipClose} onPointerLeave={scheduleTooltipClose} />}</main>;
+const emptyFilters: DashboardFilters = { companies: [], divisions: [], projects: [] };
+
+function withRoundedSize(table: DataTable): DataTable {
+  const index = table.columns.findIndex((column) => column.name === "commitmentValue");
+  return {
+    columns: [...table.columns, { name: "commitmentValueRounded", displayName: "Contract Value", format: "$#,##0" }],
+    rows: table.rows.map((row) => {
+      const amount = Number(row[index] ?? 0);
+      return [...row, amount > 0 ? Math.round(amount / 1000) * 1000 : null];
+    }),
+  };
 }
-export default function App() { const [page, setPage] = useState<"monitoring" | "team">("monitoring"); return <AuthGate><div className="app-frame"><aside className="side-nav"><div className="side-brand"><div className="brand-mark">A</div><b>Vendor<br/>Analytics</b></div><button className={page === "monitoring" ? "active" : ""} onClick={() => setPage("monitoring")}><BarChart3 size={18}/>Vendor Monitoring</button><button className={page === "team" ? "active alternative" : "alternative"} onClick={() => setPage("team")}><Users size={18}/>Team Builder</button></aside><div className="page-frame"><div className={page === "monitoring" ? "page-view active" : "page-view"}><Dashboard /></div><div className={page === "team" ? "page-view active" : "page-view"}><TeamBuilderPage /></div></div></div></AuthGate>; }
+
+function value(row: Row | undefined, name: string): number {
+  return Number(row?.[`[${name}]`] ?? 0);
+}
+
+function nullableNumber(input: unknown): number | null {
+  return input === null || input === undefined || input === "" ? null : Number(input);
+}
+
+function formatPercent(number: number | null | undefined, decimals = 0): string {
+  return number == null || !Number.isFinite(number) ? "" : `${(number * 100).toFixed(decimals)}%`;
+}
+
+function formatNumber(number: number | null | undefined, decimals = 2): string {
+  return number == null || !Number.isFinite(number)
+    ? ""
+    : new Intl.NumberFormat("en-US", { maximumFractionDigits: decimals }).format(number);
+}
+
+function attentionLabel(input: unknown): string {
+  return String(input ?? "Not Classified").replace(/^\d-/, "");
+}
+
+function text(input: unknown): string {
+  return input == null ? "" : String(input);
+}
+
+function MultiSelectFilter({
+  label,
+  values,
+  options,
+  onChange,
+}: {
+  label: string;
+  values: string[];
+  options: FilterOption[];
+  onChange: (values: string[]) => void;
+}) {
+  const [search, setSearch] = useState("");
+  const matching = options.filter((option) => String(option["[Label]"]).toLowerCase().includes(search.toLowerCase()));
+
+  return (
+    <div className="filter-field">
+      <span>{label}</span>
+      <details className="filter-menu">
+        <summary>
+          {values.length ? `${values.length} selected` : "All"}
+          <ChevronDown size={15} />
+        </summary>
+        <div className="filter-popover">
+          <label className="filter-search">
+            <Search size={15} />
+            <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={`Find ${label.toLowerCase()}`} />
+          </label>
+          <div className="filter-options">
+            {matching.map((option) => {
+              const optionValue = String(option["[Value]"]);
+              const selected = values.includes(optionValue);
+              return (
+                <button
+                  type="button"
+                  key={optionValue}
+                  className={selected ? "selected" : ""}
+                  onClick={() => onChange(selected ? values.filter((item) => item !== optionValue) : [...values, optionValue])}
+                >
+                  <span className="check-box">{selected ? <Check size={13} /> : null}</span>
+                  {String(option["[Label]"])}
+                </button>
+              );
+            })}
+          </div>
+          {values.length > 0 ? (
+            <button type="button" className="clear-filter" onClick={() => onChange([])}>
+              Clear selection
+            </button>
+          ) : null}
+        </div>
+      </details>
+    </div>
+  );
+}
+
+function ProjectFilter({
+  value,
+  options,
+  onChange,
+}: {
+  value?: string;
+  options: FilterOption[];
+  onChange: (value?: string) => void;
+}) {
+  const [search, setSearch] = useState("");
+  const [open, setOpen] = useState(false);
+  const matches = options.filter((option) => String(option["[Label]"]).toLowerCase().includes(search.toLowerCase())).slice(0, 100);
+
+  return (
+    <div className="filter-field project-filter">
+      <span>Project</span>
+      <div className="project-search">
+        <Search size={16} />
+        <input
+          value={search}
+          onFocus={() => setOpen(true)}
+          onChange={(event) => {
+            setSearch(event.target.value);
+            onChange(undefined);
+            setOpen(true);
+          }}
+          placeholder="Search projects"
+        />
+        {value ? (
+          <button
+            className="clear-project"
+            type="button"
+            title="Clear project"
+            onClick={() => {
+              onChange(undefined);
+              setSearch("");
+              setOpen(false);
+            }}
+          >
+            <X size={15} />
+          </button>
+        ) : null}
+        {open ? (
+          <div className="project-options" role="listbox">
+            {matches.map((option) => (
+              <button
+                type="button"
+                key={String(option["[Value]"])}
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => {
+                  onChange(String(option["[Value]"]));
+                  setSearch(String(option["[Label]"]));
+                  setOpen(false);
+                }}
+              >
+                {String(option["[Label]"])}
+              </button>
+            ))}
+            {matches.length === 0 ? <p>No matching projects</p> : null}
+          </div>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+function AttentionLegend({ includeUnclassified = true, counts }: { includeUnclassified?: boolean; counts?: AttentionCount[] }) {
+  const levels = ["Low", "Medium", "High"];
+
+  return (
+    <span className="attention-legend">
+      {levels.map((label) => {
+        const item = counts?.find((count) => count.label === label);
+        return (
+          <span key={label}>
+            <i className={label.toLowerCase()} />
+            {counts ? `${label} - ${formatNumber(item?.count ?? 0, 0)} (${formatPercent(item?.share ?? 0)})` : label}
+          </span>
+        );
+      })}
+      {includeUnclassified ? (
+        <span>
+          <i className="unclassified" />
+          Not Classified
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
+function MetricCard({ label, number, icon }: { label: string; number: string; icon: ReactNode }) {
+  return (
+    <article className="metric-card">
+      <div>
+        <strong>{number}</strong>
+        <span>{label}</span>
+      </div>
+      {icon}
+    </article>
+  );
+}
+
+function Dashboard({
+  companyIds,
+  optionRows,
+  onCompanyChange,
+  onOpenGuide,
+}: {
+  companyIds: string[];
+  optionRows: FilterOption[];
+  onCompanyChange: (companyIds: string[]) => void;
+  onOpenGuide: () => void;
+}) {
+  const [mode, setMode] = useState<DashboardMode>("project");
+  const [divisionIds, setDivisionIds] = useState<string[]>([]);
+  const [projectId, setProjectId] = useState<string | undefined>(undefined);
+  const [tableSearch, setTableSearch] = useState("");
+  const [focusedVendorKey, setFocusedVendorKey] = useState<string | null>(null);
+  const [hovered, setHovered] = useState<HoveredVendor | null>(null);
+  const closeTooltipTimer = useRef<number | undefined>(undefined);
+  const showTooltipTimer = useRef<number | undefined>(undefined);
+  const pendingVendor = useRef<string | undefined>(undefined);
+  const theme = useCssTheme();
+
+  const filters = useMemo<DashboardFilters>(
+    () => ({
+      companies: companyIds,
+      divisions: divisionIds,
+      projects: projectId ? [projectId] : [],
+    }),
+    [companyIds, divisionIds, projectId],
+  );
+
+  const vendorRequest = useMemo(() => vendorRisk(filters, mode), [filters, mode]);
+  const summaryRequest = useMemo(() => dashboardSummary(filters), [filters]);
+  const attentionRequest = useMemo(() => attentionSummary(filters), [filters]);
+  const detailRequest = useMemo(() => vendorCcoDetail(filters, mode, hovered?.vendorKey), [filters, hovered?.vendorKey, mode]);
+
+  const vendors = useSemanticModelQuery(vendorRequest);
+  const summary = useSemanticModelQuery(summaryRequest);
+  const attention = useSemanticModelQuery(attentionRequest);
+  const detail = useSemanticModelQuery(detailRequest);
+
+  const summaryRow = toRecordRows(summary.data?.status === "success" ? summary.data.table : undefined)[0];
+  const vendorTable = vendors.data?.status === "success" ? toDataTable(vendors.data.table, vendorRequest.columnMetadata) : undefined;
+  const attentionTable = attention.data?.status === "success" ? toDataTable(attention.data.table, attentionRequest.columnMetadata) : undefined;
+  const vendorRows = useMemo<VendorAnalyticsRow[]>(
+    () =>
+      toRecordRows(vendors.data?.status === "success" ? vendors.data.table : undefined).map((row) => ({
+        _id: String(row["Dim_Vendor[vendor_company_key]"]),
+        vendorKey: String(row["Dim_Vendor[vendor_company_key]"]),
+        vendorName: String(row["Dim_Vendor[vendor_name]"] ?? "-"),
+        division: String(row["Dim_Vendor[division_code]"] ?? "-"),
+        attention: attentionLabel(row["Dim_Vendor[Risk Sort Label]"]),
+        commitmentValue: nullableNumber(row["[Commitment Value]"]),
+        contractCount: nullableNumber(row["[Contract Count]"]),
+        alarmingCcoCount: nullableNumber(row["[Alarming CO Count]"]),
+        totalCcoCount: nullableNumber(row["[Total CO Count]"]),
+        coValue: nullableNumber(row["[CO Value]"]),
+        percentIncrease: nullableNumber(row["[Percent Increase]"]),
+        entryTime: nullableNumber(row["[Entry Time]"]),
+        changeRate: nullableNumber(row["[Change Rate]"]),
+      })),
+    [vendors.data],
+  );
+  const rankedRows = useMemo(
+    () => rankVendorRows(vendorRows, { focusedVendorKey, searchQuery: tableSearch }),
+    [focusedVendorKey, tableSearch, vendorRows],
+  );
+  const searchMatches = useMemo(() => getMatchingVendorKeys(vendorRows, tableSearch), [tableSearch, vendorRows]);
+  const scatterTable = useMemo(() => {
+    if (!vendorTable) return undefined;
+    return decorateScatterTable(withRoundedSize(vendorTable), { focusedVendorKey, searchVendorKeys: searchMatches });
+  }, [focusedVendorKey, searchMatches, vendorTable]);
+  const attentionCounts = useMemo<AttentionCount[]>(() => {
+    const rows = toRecordRows(attention.data?.status === "success" ? attention.data.table : undefined);
+    const total = rows.reduce((sum, row) => sum + Number(row["[Vendor Count]"] ?? 0), 0);
+    return ["Low", "Medium", "High"].map((label) => {
+      const row = rows.find((item) => attentionLabel(item["Dim_Vendor[Risk Sort Label]"]) === label);
+      const count = Number(row?.["[Vendor Count]"] ?? 0);
+      return { label, count, share: total ? count / total : 0 };
+    });
+  }, [attention.data]);
+  const detailRows = useMemo(
+    () =>
+      toRecordRows(detail.data?.status === "success" ? detail.data.table : undefined).sort(
+        (left, right) =>
+          Number(right["[Is Alarming]"]) - Number(left["[Is Alarming]"]) ||
+          String(
+            right[mode === "project" ? "CCO_line_item_project_fact[head_created_at]" : "CCO_Fact[head_created_at]"] ?? "",
+          ).localeCompare(
+            String(left[mode === "project" ? "CCO_line_item_project_fact[head_created_at]" : "CCO_Fact[head_created_at]"] ?? ""),
+          ),
+      ),
+    [detail.data, mode],
+  );
+
+  const loading = vendors.isLoading || summary.isLoading || attention.isLoading;
+  const tooltipMode: DashboardMode = mode === "project" && filters.projects.length > 0 ? "project" : "vendor";
+  const divisionOptions = optionRows.filter((row) => row["[Type]"] === "division").sort((left, right) => String(left["[Value]"]).localeCompare(String(right["[Value]"])));
+  const projectOptions = optionRows.filter((row) => row["[Type]"] === "project");
+  const selectedProject = projectOptions.find((option) => String(option["[Value]"]) === projectId);
+
+  const cancelTooltipClose = () => {
+    if (closeTooltipTimer.current) window.clearTimeout(closeTooltipTimer.current);
+  };
+  const cancelTooltipShow = () => {
+    if (showTooltipTimer.current) window.clearTimeout(showTooltipTimer.current);
+    pendingVendor.current = undefined;
+  };
+  const scheduleTooltipClose = () => {
+    cancelTooltipShow();
+    cancelTooltipClose();
+    closeTooltipTimer.current = window.setTimeout(() => setHovered(null), 180);
+  };
+
+  useEffect(
+    () => () => {
+      cancelTooltipClose();
+      cancelTooltipShow();
+    },
+    [],
+  );
+
+  const handleGridHover = (event: React.PointerEvent<HTMLDivElement>) => {
+    cancelTooltipClose();
+    const target = (event.target as HTMLElement).closest<HTMLElement>("[data-vendor-key]");
+    if (!target?.dataset.vendorKey) {
+      scheduleTooltipClose();
+      return;
+    }
+    if (hovered?.vendorKey === target.dataset.vendorKey || pendingVendor.current === target.dataset.vendorKey) return;
+    cancelTooltipShow();
+    setHovered(null);
+    const next = {
+      vendorKey: target.dataset.vendorKey,
+      vendorName: target.dataset.vendorName ?? "Vendor",
+      x: event.clientX,
+      y: event.clientY,
+    };
+    pendingVendor.current = next.vendorKey;
+    showTooltipTimer.current = window.setTimeout(() => {
+      pendingVendor.current = undefined;
+      setHovered(next);
+    }, 500);
+  };
+
+  return (
+    <main className="dashboard-shell">
+      <PageHeader
+        label="Vendor Monitoring"
+        actions={
+          <>
+            <button className="help-button" onClick={onOpenGuide}>
+              <CircleHelp size={18} />
+              User Guide
+            </button>
+            <button
+              className="reset-button"
+              onClick={() => {
+                onCompanyChange([]);
+                setDivisionIds([]);
+                setProjectId(undefined);
+                setTableSearch("");
+                setFocusedVendorKey(null);
+              }}
+            >
+              <RotateCcw size={16} />
+              Reset filters
+            </button>
+          </>
+        }
+      />
+      <section className="toolbar">
+        <div className="view-tabs">
+          <button className={mode === "project" ? "active" : ""} onClick={() => setMode("project")}>
+            Project View
+          </button>
+          <button className={mode === "vendor" ? "active" : ""} onClick={() => setMode("vendor")}>
+            Vendor View
+          </button>
+        </div>
+        <div className="filters">
+          <MultiSelectFilter label="Company" values={companyIds} options={optionRows.filter((row) => row["[Type]"] === "company")} onChange={onCompanyChange} />
+          <MultiSelectFilter label="CSI Division" values={divisionIds} options={divisionOptions} onChange={setDivisionIds} />
+          <ProjectFilter value={projectId} options={projectOptions} onChange={setProjectId} />
+        </div>
+      </section>
+      <section className="content-grid">
+        <article className="chart-panel">
+          <div className="panel-heading">
+            <div>
+              <h2>Submission Time vs Change Rate</h2>
+              {selectedProject ? <p className="chart-subtitle">{String(selectedProject["[Label]"])}</p> : null}
+            </div>
+          </div>
+          {scatterTable ? (
+            <div className="scatter-wrap">
+              <VegaVisual
+                spec={vendorRequest.vegaLiteSpec}
+                data={scatterTable}
+                theme={theme}
+                capabilities={{ disableNiceAxisBounds: true }}
+                onInteraction={(events: InteractionEvent[]) => {
+                  const lastEvent = events.at(-1);
+                  if (!lastEvent) return;
+                  if (lastEvent.action === "clear") {
+                    setFocusedVendorKey(null);
+                    return;
+                  }
+                  setFocusedVendorKey(getVendorKeyFromInteraction(events));
+                }}
+              />
+            </div>
+          ) : (
+            <p className="state-message">{loading ? "Loading vendor analysis..." : "No vendors matched the current filters."}</p>
+          )}
+        </article>
+        <aside className="summary-panel">
+          <div className="metric-grid">
+            <MetricCard label="Plotted Vendors" number={formatNumber(value(summaryRow, "Plotted Vendors"), 0)} icon={<Users />} />
+            <MetricCard label="High Attention" number={formatNumber(value(summaryRow, "High Attention"), 0)} icon={<ShieldAlert />} />
+            <MetricCard label="Avg Entry Time" number={formatPercent(value(summaryRow, "Average Entry Time"))} icon={<BarChart3 />} />
+            <MetricCard label="Avg Change Rate" number={formatPercent(value(summaryRow, "Average Change Rate"))} icon={<Target />} />
+          </div>
+          <article className="donut-panel">
+            <div className="panel-heading">
+              <h2>Monitoring Summary</h2>
+              <AttentionLegend includeUnclassified={false} counts={attentionCounts} />
+            </div>
+            {attentionTable ? (
+              <div className="donut-wrap">
+                <VegaVisual spec={attentionRequest.vegaLiteSpec} data={attentionTable} theme={theme} />
+              </div>
+            ) : (
+              <p className="state-message">Loading summary...</p>
+            )}
+          </article>
+        </aside>
+      </section>
+      <section className="table-panel">
+        <div className="table-panel-header">
+          <h2>{mode === "vendor" ? "Vendor Data: Historical" : "Vendor Data"}</h2>
+          <label className="table-search">
+            <Search size={16} />
+            <input value={tableSearch} onChange={(event) => setTableSearch(event.target.value)} placeholder="Search vendors in table" />
+          </label>
+        </div>
+        {rankedRows.length ? (
+          <div
+            className="data-grid-shell"
+            onPointerMove={handleGridHover}
+            onPointerLeave={scheduleTooltipClose}
+            onClick={(event) => {
+              const target = (event.target as HTMLElement).closest<HTMLElement>("[data-vendor-key]");
+              if (!target) setFocusedVendorKey(null);
+            }}
+          >
+            <VendorAnalyticsTable rows={rankedRows} pageSize={25} focusedVendorKey={focusedVendorKey} onFocusedVendorChange={setFocusedVendorKey} />
+          </div>
+        ) : (
+          <p className="state-message">{vendors.error?.message ?? "Loading vendor data..."}</p>
+        )}
+      </section>
+      {hovered ? (
+        <VendorCcoTooltip
+          hovered={hovered}
+          detail={detailRows}
+          loading={detail.isLoading}
+          mode={tooltipMode}
+          onPointerEnter={cancelTooltipClose}
+          onPointerLeave={scheduleTooltipClose}
+        />
+      ) : null}
+    </main>
+  );
+}
+
+export default function App() {
+  const [page, setPage] = useState<Page>("monitoring");
+  const [companyIds, setCompanyIds] = useState<string[]>([]);
+  const [showGuide, setShowGuide] = useState(false);
+  const optionRequest = filterOptions();
+  const options = useSemanticModelQuery(optionRequest);
+  const refreshDateResult = useSemanticModelQuery(dashboardSummary(emptyFilters));
+  const { isDark, toggleTheme } = useAppTheme();
+
+  const optionRows = toRecordRows(options.data?.status === "success" ? options.data.table : undefined);
+  const companyOptions = optionRows.filter((row) => row["[Type]"] === "company");
+  const refreshDateRow = toRecordRows(refreshDateResult.data?.status === "success" ? refreshDateResult.data.table : undefined)[0];
+  const selectedCompanyLabel = useMemo(() => {
+    if (companyIds.length !== 1) return "Alberici";
+    const selected = companyOptions.find((option) => String(option["[Value]"]) === companyIds[0]);
+    return text(selected?.["[Label]"]) || "Alberici";
+  }, [companyIds, companyOptions]);
+
+  return (
+    <AuthGate>
+      <div className="app-frame">
+        <aside className="side-nav">
+          <div className="side-brand">
+            <CompanyLogo companyLabel={selectedCompanyLabel} className="side-brand-logo" />
+            <div>
+              <b>Vendor Analytics</b>
+              <p>{refreshDateRow?.["[Refresh Date]"] ? String(refreshDateRow["[Refresh Date]"]) : "Loading data date..."}</p>
+            </div>
+          </div>
+          <button className={page === "monitoring" ? "active" : ""} onClick={() => setPage("monitoring")}>
+            <BarChart3 size={18} />
+            Vendor Monitoring
+          </button>
+          <button className={page === "team" ? "active alternative" : "alternative"} onClick={() => setPage("team")}>
+            <Users size={18} />
+            Team Builder
+          </button>
+          <button className="theme-toggle" onClick={toggleTheme}>
+            {isDark ? <SunMedium size={18} /> : <MoonStar size={18} />}
+            {isDark ? "Light mode" : "Dark mode"}
+          </button>
+        </aside>
+        <div className="page-frame">
+          {showGuide ? <DashboardGuide onClose={() => setShowGuide(false)} /> : null}
+          <div className={page === "monitoring" ? "page-view active" : "page-view"}>
+            <Dashboard companyIds={companyIds} optionRows={optionRows} onCompanyChange={setCompanyIds} onOpenGuide={() => setShowGuide(true)} />
+          </div>
+          <div className={page === "team" ? "page-view active" : "page-view"}>
+            <TeamBuilderPage
+              companyIds={companyIds}
+              companyOptions={companyOptions}
+              onCompanyChange={setCompanyIds}
+              onOpenGuide={() => setShowGuide(true)}
+            />
+          </div>
+        </div>
+      </div>
+    </AuthGate>
+  );
+}

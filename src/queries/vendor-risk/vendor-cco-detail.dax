@@ -4,7 +4,7 @@ EVALUATE
     TOPN(
         1000,
         SUMMARIZECOLUMNS(
-            'CCO_Fact'[vendor_name],
+            'CCO_Fact'[title],
             'CCO_Fact'[job_sub_job],
             'CCO_Fact'[head_created_at],
             'CCO_Fact'[head_created_by],

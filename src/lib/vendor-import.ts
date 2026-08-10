@@ -29,3 +29,11 @@ function similarity(left: string, right: string): number {
 export function matchVendorCandidates<T extends { vendorName: string }>(candidates: VendorCandidate[], vendors: T[]): VendorMatch<T>[] {
   return candidates.map((candidate) => { const exact = vendors.find((vendor) => normalizeVendorName(vendor.vendorName) === candidate.normalized); if (exact) return { candidate: candidate.name, match: exact, confidence: 1 }; const ranked = vendors.map((vendor) => ({ vendor, score: similarity(candidate.normalized, normalizeVendorName(vendor.vendorName)) })).sort((a, b) => b.score - a.score); const best = ranked[0]; const ambiguous = ranked[1] && best.score - ranked[1].score < 0.06; return best && best.score >= 0.86 && !ambiguous ? { candidate: candidate.name, match: best.vendor, confidence: best.score } : { candidate: candidate.name, confidence: best?.score ?? 0 }; });
 }
+
+export function exportVendorNames(vendorNames: string[], fileName = "team-vendors.xlsx"): void {
+  const rows = [["Vendor"], ...vendorNames.map((vendorName) => [vendorName])];
+  const worksheet = XLSX.utils.aoa_to_sheet(rows);
+  const workbook = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(workbook, worksheet, "Team");
+  XLSX.writeFile(workbook, fileName);
+}

@@ -1,7 +1,7 @@
-import type { ColumnDef } from "@microsoft/fabric-visuals-core";
+import type { ColumnMetadataMap } from "@/lib/to-data-table";
 import query from "./procore-commitments.dax?raw";
 
-export const procoreCommitmentsColumnMetadata: Record<string, ColumnDef> = {
+export const procoreCommitmentsColumnMetadata: ColumnMetadataMap = {
   "[srs_contract_number]": { name: "contractNumber", displayName: "Contract Number" },
   "[head_company_id]": { name: "companyId", displayName: "Company ID" },
   "[title]": { name: "title", displayName: "Title" },

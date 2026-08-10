@@ -4,23 +4,30 @@ DEFINE
 EVALUATE
     TOPN(
         1000,
-        SUMMARIZECOLUMNS(
-            'CCO_line_item_project_fact'[vendor_name],
-            'CCO_line_item_project_fact'[job_sub_job],
-            'CCO_line_item_project_fact'[head_created_at],
-            'CCO_line_item_project_fact'[head_created_by],
-            'CCO_line_item_project_fact'[timeline],
-            'CCO_line_item_project_fact'[change_event_change_reason_display],
-            'CCO_line_item_project_fact'[change_event_scope_display],
-            _VendorFilter, _ProjectFilter,
-            "Value", SUM('CCO_line_item_project_fact'[total_amount]),
-            "Is Alarming",
-                INT(
-                    SELECTEDVALUE('CCO_line_item_project_fact'[change_event_scope]) = "in_scope"
-                        && SELECTEDVALUE('CCO_line_item_project_fact'[change_event_change_reason]) IN {
-                            "Administrative", "Changed Field Condition", "Damages",
-                            "Field Condition", "Inspection Result", "Other", "Unknown"
-                        }
+        ADDCOLUMNS(
+            SUMMARIZECOLUMNS(
+                'CCO_line_item_project_fact'[head_commitment_change_order_id],
+                'CCO_line_item_project_fact'[job_sub_job],
+                'CCO_line_item_project_fact'[head_created_at],
+                'CCO_line_item_project_fact'[head_created_by],
+                'CCO_line_item_project_fact'[timeline],
+                'CCO_line_item_project_fact'[change_event_change_reason_display],
+                'CCO_line_item_project_fact'[change_event_scope_display],
+                _VendorFilter, _ProjectFilter,
+                "Value", SUM('CCO_line_item_project_fact'[total_amount]),
+                "Is Alarming",
+                    INT(
+                        SELECTEDVALUE('CCO_line_item_project_fact'[change_event_scope]) = "in_scope"
+                            && SELECTEDVALUE('CCO_line_item_project_fact'[change_event_change_reason]) IN {
+                                "Administrative", "Changed Field Condition", "Damages",
+                                "Field Condition", "Inspection Result", "Other", "Unknown"
+                            }
+                    )
+            ),
+            "Title",
+                LOOKUPVALUE(
+                    'CCO_Fact'[title],
+                    'CCO_Fact'[head_commitment_change_order_id], 'CCO_line_item_project_fact'[head_commitment_change_order_id]
                 )
         ),
         [Is Alarming], DESC,

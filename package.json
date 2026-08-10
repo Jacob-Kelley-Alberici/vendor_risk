@@ -29,10 +29,12 @@
     "@microsoft/rayfin-data": "^1.33.1",
     "@microsoft/rayfin-lib": "^1.33.1",
     "@tailwindcss/vite": "^4.3.0",
+    "clsx": "^2.1.1",
     "lucide-react": "^0.468.0",
     "react": "^19.2.7",
     "react-dom": "^19.2.7",
     "react-error-boundary": "^6.1.2",
+    "tailwind-merge": "^3.6.0",
     "tailwindcss": "^4.3.0",
     "xlsx": "^0.18.5"
   },
