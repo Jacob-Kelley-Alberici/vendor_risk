@@ -1,6 +1,316 @@
 @import "tailwindcss";
-@theme { --color-background: #f7f7f6; --color-foreground: #202124; --color-surface: #ffffff; --color-border: #dedede; --color-muted: #676767; --color-danger: #b31b1b; }
-@layer base { :root { font-family: "Montserrat", Arial, sans-serif; color: var(--color-foreground); background: var(--color-background); } body { margin: 0; } button, input, select, textarea { font: inherit; } button { cursor: pointer; } }
+
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * Design-system bridge tokens.
+ * Kept static so runtime consumers such as VegaVisual/DataGrid can read them
+ * even when no Tailwind utility directly references the variables.
+ */
+@theme static {
+  --color-brand: #c8102e;
+  --color-brand-foreground: #ffffff;
+  --color-hover: #eef1f3;
+}
+
+@theme {
+  /* Semantic colors — light theme */
+  --color-background: #f3f5f6;
+  --color-foreground: #20282d;
+  --color-card: #ffffff;
+  --color-card-foreground: #20282d;
+  --color-popover: #ffffff;
+  --color-popover-foreground: #20282d;
+  --color-primary: #c8102e;
+  --color-primary-foreground: #ffffff;
+  --color-secondary: #eef1f3;
+  --color-secondary-foreground: #29343a;
+  --color-muted: #e9edef;
+  --color-muted-foreground: #5b6870;
+  --color-accent: #eef1f3;
+  --color-accent-foreground: #20282d;
+  --color-destructive: #c50f1f;
+  --color-destructive-foreground: #ffffff;
+  --color-border: #d4dadd;
+  --color-input: #aeb8be;
+  --color-ring: #c8102e;
+
+  /* Compatibility aliases used by the existing vendor-risk styles. */
+  --color-surface: #ffffff;
+  --color-danger: #b31b1b;
+
+  /* Radius scale */
+  --radius-none: 0;
+  --radius-sm: 2px;
+  --radius-md: 4px;
+  --radius-lg: 6px;
+  --radius-xl: 8px;
+  --radius-2xl: 12px;
+  --radius-3xl: 16px;
+  --radius-4xl: 24px;
+  --radius-5xl: 32px;
+  --radius-6xl: 40px;
+  --radius-full: 9999px;
+  --radius: 6px;
+
+  /* Spacing — 4px baseline grid */
+  --spacing-none: 0;
+  --spacing-xxs: 2px;
+  --spacing-xs: 4px;
+  --spacing-s-nudge: 6px;
+  --spacing-s: 8px;
+  --spacing-m-nudge: 10px;
+  --spacing-m: 12px;
+  --spacing-l: 16px;
+  --spacing-xl: 20px;
+  --spacing-xxl: 24px;
+  --spacing-xxxl: 32px;
+
+  /* Font sizes */
+  --text-100: 10px;
+  --text-200: 12px;
+  --text-300: 14px;
+  --text-400: 16px;
+  --text-500: 20px;
+  --text-600: 24px;
+  --text-hero-700: 28px;
+  --text-hero-800: 32px;
+  --text-hero-900: 40px;
+  --text-hero-1000: 68px;
+
+  /* Line heights */
+  --leading-100: 14px;
+  --leading-200: 16px;
+  --leading-300: 20px;
+  --leading-400: 22px;
+  --leading-500: 28px;
+  --leading-600: 32px;
+  --leading-hero-700: 36px;
+  --leading-hero-800: 40px;
+  --leading-hero-900: 52px;
+  --leading-hero-1000: 92px;
+
+  /* Font weights */
+  --font-weight-regular: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+
+  /* Font families */
+  --font-heading: "Montserrat", sans-serif;
+  --font-base: "Montserrat", sans-serif;
+  --font-monospace: Consolas, "Courier New", Courier, monospace;
+  --font-numeric: "Montserrat", sans-serif;
+
+  /* Icon sizes */
+  --icon-size-100: 12px;
+  --icon-size-200: 16px;
+  --icon-size-300: 20px;
+  --icon-size-400: 24px;
+  --icon-size-500: 28px;
+  --icon-size-600: 32px;
+  --icon-size-700: 48px;
+}
+
+@utility icon-size-* {
+  width: --value(--icon-size-*);
+  height: --value(--icon-size-*);
+}
+
+@layer base {
+  :root {
+    /* Generic app-level semantic surfaces and controls. */
+    --app-page-bg: #f3f5f6;
+    --app-navigation-bg: #1d2529;
+    --app-navigation-text: #f6f8f9;
+    --app-navigation-muted: #b8c3c8;
+    --app-content-bg: #f3f5f6;
+    --app-panel-bg: #ffffff;
+    --app-elevated-bg: #ffffff;
+    --app-card-bg: #ffffff;
+    --app-card-hover-bg: #edf2f4;
+    --app-card-selected-bg: #fff4f5;
+    --app-table-bg: #ffffff;
+    --app-table-row-bg: #ffffff;
+    --app-table-header-bg: #344a55;
+    --app-table-header-text: #ffffff;
+    --app-text: #252a2d;
+    --app-text-secondary: #4f5f67;
+    --app-text-muted: #65717a;
+    --app-border: #d8dde1;
+    --app-border-strong: #aeb9bf;
+    --app-input-bg: #ffffff;
+    --app-input-border: #aeb8be;
+    --app-button-bg: #ffffff;
+    --app-hover-bg: #edf2f4;
+    --app-selected-bg: #fff4f5;
+    --app-table-hover-bg: #edf2f4;
+    --app-table-selected-bg: #fff4f5;
+    --app-tooltip-bg: #29343a;
+    --app-tooltip-text: #ffffff;
+    --app-focus-ring: #2878a5;
+    --app-scrollbar-track: #e8edef;
+    --app-scrollbar-thumb: #7f929d;
+    --app-scrollbar-thumb-hover: #5e737e;
+    --app-scrollbar-corner: #d8e0e3;
+    --app-critical: #c8102e;
+    --app-positive: #2e7d4f;
+    --app-warning: #d97706;
+    --app-success: #24704a;
+    --app-info: #216a91;
+    --app-disabled: #8b969c;
+    --app-table-alt: #f7f9fa;
+    --app-shadow-panel: 0 1px 2px rgb(20 30 35 / 0.08), 0 8px 24px rgb(20 30 35 / 0.04);
+    --app-shadow-popover: 0 12px 32px rgb(20 30 35 / 0.18);
+    --app-control-height: 38px;
+    --app-table-header-height: 40px;
+    --app-table-row-height: 42px;
+  }
+
+  .dark {
+    /* Semantic colors — dark theme */
+    --color-background: #11171a;
+    --color-foreground: #f3f6f7;
+    --color-card: #1c2428;
+    --color-card-foreground: #f3f6f7;
+    --color-popover: #252f34;
+    --color-popover-foreground: #f3f6f7;
+    --color-primary: #ef667b;
+    --color-primary-foreground: #11171a;
+    --color-secondary: #263136;
+    --color-secondary-foreground: #f3f6f7;
+    --color-muted: #273238;
+    --color-muted-foreground: #b7c2c7;
+    --color-accent: #303d43;
+    --color-accent-foreground: #ffffff;
+    --color-destructive: #c50f1f;
+    --color-destructive-foreground: #ffffff;
+    --color-border: #46545b;
+    --color-input: #68777f;
+    --color-ring: #ff9aaa;
+    --color-brand: #ef667b;
+    --color-brand-foreground: #11171a;
+    --color-hover: #303d43;
+
+    /* Compatibility aliases used by the existing vendor-risk styles. */
+    --color-surface: #1c2428;
+    --color-danger: #ff8b9b;
+
+    --app-page-bg: #171a1c;
+    --app-navigation-bg: #121719;
+    --app-navigation-text: #eef3f5;
+    --app-navigation-muted: #aebbc1;
+    --app-content-bg: #11171a;
+    --app-panel-bg: #22282b;
+    --app-elevated-bg: #2a3135;
+    --app-card-bg: #252e33;
+    --app-card-hover-bg: #354047;
+    --app-card-selected-bg: #4b2931;
+    --app-table-bg: #20272a;
+    --app-table-row-bg: #20272a;
+    --app-table-header-bg: #344a55;
+    --app-table-header-text: #ffffff;
+    --app-text: #f4f7f8;
+    --app-text-secondary: #d0d8dc;
+    --app-text-muted: #aebbc1;
+    --app-border: #526068;
+    --app-border-strong: #71818a;
+    --app-input-bg: #1b2124;
+    --app-input-border: #68777f;
+    --app-button-bg: #2a3135;
+    --app-hover-bg: #354047;
+    --app-selected-bg: #4b2931;
+    --app-table-hover-bg: #354047;
+    --app-table-selected-bg: #4b2931;
+    --app-tooltip-bg: #f4f7f8;
+    --app-tooltip-text: #11171a;
+    --app-focus-ring: #75b8dd;
+    --app-scrollbar-track: #1b2124;
+    --app-scrollbar-thumb: #778992;
+    --app-scrollbar-thumb-hover: #a9bbc3;
+    --app-scrollbar-corner: #151b1e;
+    --app-critical: #ff8b9b;
+    --app-positive: #71c69a;
+    --app-warning: #f0bd72;
+    --app-success: #71c69a;
+    --app-info: #82c7ec;
+    --app-disabled: #85949b;
+    --app-table-alt: #252e33;
+    --app-shadow-panel: 0 1px 2px rgb(0 0 0 / 0.28), 0 10px 28px rgb(0 0 0 / 0.14);
+    --app-shadow-popover: 0 14px 36px rgb(0 0 0 / 0.4);
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background font-base text-foreground antialiased;
+    margin: 0;
+    min-width: 320px;
+    text-rendering: optimizeLegibility;
+  }
+
+  button,
+  input,
+  select,
+  textarea {
+    font: inherit;
+  }
+
+  button {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 3px solid color-mix(in srgb, var(--app-focus-ring) 46%, transparent);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background: color-mix(in srgb, var(--color-primary) 24%, transparent);
+  }
+
+  * {
+    scrollbar-color: var(--app-scrollbar-thumb) var(--app-scrollbar-track);
+    scrollbar-width: thin;
+  }
+
+  *::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  *::-webkit-scrollbar-track {
+    background: var(--app-scrollbar-track);
+  }
+
+  *::-webkit-scrollbar-thumb {
+    border: 2px solid var(--app-scrollbar-track);
+    border-radius: var(--radius-full);
+    background: var(--app-scrollbar-thumb);
+  }
+
+  *::-webkit-scrollbar-thumb:hover {
+    background: var(--app-scrollbar-thumb-hover);
+  }
+
+  *::-webkit-scrollbar-corner {
+    background: var(--app-scrollbar-corner);
+  }
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+/*
+ * Existing vendor-risk application styles.
+ * Kept intact for compatibility. These can be migrated incrementally to the
+ * semantic tokens above as the app is refactored.
+ */
 .app-frame { display:grid; grid-template-columns:224px minmax(0,1fr); min-height:100vh; }.side-nav { padding:22px 14px; border-right:1px solid #dedede; background:#fff; display:flex; flex-direction:column; gap:8px; }.side-brand { display:flex; align-items:center; gap:10px; margin:0 6px 24px; font-size:17px; line-height:1.25; }.side-brand .brand-mark { width:36px; height:36px; font-size:20px; }.side-nav button { border:1px solid transparent; border-radius:4px; background:transparent; padding:11px 12px; text-align:left; display:flex; gap:10px; align-items:center; font-weight:700; }.side-nav button.active { border-color:#b31b1b; background:#f6e5e5; }.side-nav button.alternative { margin-top:8px; border-color:#315c9d; color:#173d72; }.page-frame { min-width:0; }.page-frame .dashboard-shell { max-width:none; }
 .team-builder { padding:28px; max-width:1800px; margin:0 auto; }.team-builder header p { margin:0; color:#b31b1b; font-weight:700; }.team-builder h1 { margin:5px 0 22px; font-size:30px; }.team-layout { display:grid; grid-template-columns:320px minmax(0,1fr); gap:22px; }.team-controls,.team-summary,.team-table,.team-chart { border:1px solid #dedede; background:#fff; }.team-controls { padding:14px; align-self:start; }.team-controls select,.team-controls input { box-sizing:border-box; width:100%; margin-top:6px; border:1px solid #cfcfcf; padding:8px; }.team-selector { margin:15px 0; max-height:520px; overflow:auto; border:1px solid #dedede; }.selector-header { padding:10px; border-bottom:1px solid #dedede; }.selector-header label { display:flex; align-items:center; gap:5px; }.division-toggle,.vendor-option { width:100%; display:flex; align-items:center; gap:7px; border:0; background:#fff; padding:8px 10px; text-align:left; }.division-toggle { background:#f1f1f0; font-weight:700; }.division-toggle span { margin-left:auto; color:#676767; }.division-toggle svg.open { transform:rotate(180deg); }.vendor-option { font-size:13px; }.vendor-option input { width:auto; margin:0; }.import-button { width:100%; border:1px solid #315c9d; background:#fff; color:#173d72; padding:9px; display:flex; justify-content:center; gap:7px; font-weight:700; }.import-notice { font-size:12px; line-height:1.4; }.team-content { min-width:0; display:grid; gap:18px; }.team-summary { padding:14px; }.team-summary > div:first-child { display:flex; justify-content:space-between; }.team-summary button { border:0; background:transparent; color:#9b1717; font-weight:700; }.team-chips { display:flex; gap:8px; flex-wrap:wrap; margin-top:12px; }.team-chips button { color:#202124; background:#f0f0ef; padding:6px 8px; display:flex; align-items:center; gap:5px; }.team-chart { height:450px; padding:12px; }.team-table { padding:16px; }.team-table h2 { margin:0 0 12px; font-weight:700; }.team-table > div { height:390px; }
 .dashboard-shell { max-width: 1800px; margin: 0 auto; padding: 22px 28px 36px; }.topbar { display:flex; align-items:center; justify-content:space-between; gap:24px; border-bottom:2px solid #b31b1b; padding-bottom:16px; }.brand { display:flex; align-items:center; gap:14px; }.brand-mark { display:grid; place-items:center; width:44px; height:44px; border-radius:50%; background:#b31b1b; color:#fff; font-size:25px; font-weight:700; }.brand h1 { margin:0; font-size:31px; }.brand p { margin:3px 0 0; font-size:13px; font-weight:700; }.header-actions,.filters,.view-tabs { display:flex; align-items:end; gap:12px; }.help-button,.reset-button,.view-tabs button { border:1px solid var(--color-border); background:#fff; border-radius:4px; padding:10px 14px; font-weight:700; display:inline-flex; align-items:center; gap:7px; }.help-button { border-color:#202124; }.view-tabs button { min-width:148px; justify-content:center; border-color:transparent; background:#f0f0ef; }.view-tabs button.active { background:#f6e5e5; border-color:#b31b1b; }.toolbar { display:flex; justify-content:space-between; gap:26px; margin:22px 0; }.filter-field { display:grid; gap:5px; min-width:170px; font-size:13px; font-weight:700; }.filter-field:last-child { min-width:310px; }.filter-field select { background:#fff; border:1px solid #cfcfcf; border-radius:3px; min-height:38px; padding:7px 10px; }.content-grid { display:grid; grid-template-columns:minmax(0,1.7fr) minmax(360px,.9fr); gap:22px; }.chart-panel,.table-panel,.donut-panel { background:#fff; border:1px solid var(--color-border); }.chart-panel { min-height:515px; }.panel-heading { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:16px 18px 0; }.panel-heading h2,.table-panel h2,.donut-panel h2 { margin:0; font-size:24px; }.legend { display:flex; gap:8px; align-items:center; font-size:13px; }.legend i { width:10px; height:10px; border-radius:50%; display:inline-block; }.low { background:#2d972f; }.medium { background:#dd9e32; }.high { background:#b31b1b; }.scatter-wrap { height:455px; padding:0 12px 14px; }.summary-panel { display:grid; gap:22px; }.metric-grid { display:grid; grid-template-columns:1fr 1fr; gap:14px; }.metric-card { min-height:112px; border-radius:7px; background:#f1f1f0; padding:16px; display:flex; justify-content:space-between; align-items:flex-start; }.metric-card strong { display:block; font-size:38px; line-height:1; }.metric-card span { display:block; margin-top:12px; color:#626262; font-size:16px; }.metric-card svg { width:37px; height:37px; color:#172636; }.metric-card:nth-child(2) svg { color:#b31b1b; }.donut-panel { min-height:350px; padding:18px; }.donut-wrap { height:282px; }.table-panel { margin-top:22px; padding:18px; }.data-grid-shell { height:390px; margin-top:14px; overflow:auto; }.state-message { margin:14px; color:var(--color-muted); }.guide { position:relative; margin:18px 0; padding:22px; background:#fff; border:2px solid #315c9d; }.guide h2 { margin:0 0 16px; }.guide-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:18px; }.guide-grid article { border-left:4px solid #315c9d; padding-left:12px; }.guide-grid p { color:#555; line-height:1.45; }.icon-button { position:absolute; right:10px; top:10px; border:0; background:transparent; font-size:22px; }.app-full-state { display:grid; min-height:100vh; place-items:center; padding:24px; }.auth-state-card { max-width:480px; padding:24px; border:1px solid var(--color-border); border-radius:6px; background:var(--color-surface); }.auth-state-card.error { color:var(--color-danger); }.primary-action { padding:8px 12px; border:1px solid var(--color-border); border-radius:4px; background:var(--color-surface); }
