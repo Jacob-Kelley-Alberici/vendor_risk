@@ -50,15 +50,15 @@ function attentionClass(value: unknown): string {
 export const vendorAnalyticsColumns: VendorColumn[] = [
   { id: "vendorName", label: "Vendor", width: 310, tooltip: "The vendor or trade partner represented by the row.", render: (row) => row.vendorName },
   { id: "division", label: "Division", width: 112, tooltip: "The vendor's CSI division code.", render: (row) => row.division },
-  { id: "attention", label: "Attention", width: 150, tooltip: "The current vendor-risk classification from the existing Low, Medium, High, or Not Classified business rules.", render: (row) => <span className="attention-cell"><i className={attentionClass(row.attention)} />{row.attention}</span> },
+  { id: "attention", label: "Attention", width: 150, tooltip: "The current vendor-risk classification from the existing Low, Medium, High, or Not Classified business rules (view agnostic).", render: (row) => <span className="attention-cell"><i className={attentionClass(row.attention)} />{row.attention}</span> },
   { id: "commitmentValue", label: "Contract Value", width: 160, numeric: true, tooltip: "The total commitment or contract value associated with this vendor for the current view and filters.", render: (row) => formatCurrency(row.commitmentValue) },
-  { id: "contractCount", label: "Contract Count", width: 150, numeric: true, tooltip: "The number of qualifying commitments or contracts included for this vendor.", render: (row) => formatNumber(row.contractCount) },
+  { id: "contractCount", label: "Contract Count", width: 150, numeric: true, tooltip: "The number of commitments or contracts included for this vendor.", render: (row) => formatNumber(row.contractCount) },
   { id: "alarmingCcoCount", label: "Alarming CO Count", width: 175, numeric: true, tooltip: "The number of change orders classified as alarming by the existing scope and reason rules.", render: (row) => formatNumber(row.alarmingCcoCount) },
-  { id: "totalCcoCount", label: "Total CO Count", width: 150, numeric: true, tooltip: "The total number of qualifying change orders included for this vendor. The query removes the fixed scope and reason filters for this count.", render: (row) => formatNumber(row.totalCcoCount) },
+  { id: "totalCcoCount", label: "Total CO Count", width: 150, numeric: true, tooltip: "The total number of change orders included for this vendor. The query removes the fixed scope and reason filters for this count.", render: (row) => formatNumber(row.totalCcoCount) },
   { id: "coValue", label: "CO Value", width: 140, numeric: true, tooltip: "The total qualifying change-order value for this vendor under the current view and filters.", render: (row) => formatCurrency(row.coValue) },
-  { id: "percentIncrease", label: "Percent Increase", width: 165, numeric: true, tooltip: "The filtered contract increase percentage returned by the semantic model. The app uses the model's project or vendor measure, depending on the active view.", render: (row) => formatPercent(row.percentIncrease, 1) },
-  { id: "entryTime", label: "Entry Time", width: 135, numeric: true, tooltip: "The mean submission time returned by the semantic model, shown as the portion of the relevant timeline elapsed when qualifying change orders were entered.", render: (row) => formatPercent(row.entryTime) },
-  { id: "changeRate", label: "Change Rate", width: 145, numeric: true, tooltip: "The CCO commitment rate returned by the semantic model for this vendor and the current filters.", render: (row) => formatPercent(row.changeRate) },
+  { id: "percentIncrease", label: "Percent Increase", width: 165, numeric: true, tooltip: "The filtered contract increase percentage (CO Value / Contract Value) depending on the active view.", render: (row) => formatPercent(row.percentIncrease, 1) },
+  { id: "entryTime", label: "Entry Time", width: 135, numeric: true, tooltip: "The mean CO submission time, shown as the portion of the relevant timeline elapsed (0-100% project completion) when qualifying change orders were entered (view agnostic).", render: (row) => formatPercent(row.entryTime) },
+  { id: "changeRate", label: "Change Rate", width: 145, numeric: true, tooltip: "The percent of contracts with at least one CO (view agnostic).", render: (row) => formatPercent(row.changeRate) },
 ];
 
 function compareValues(left: unknown, right: unknown, direction: SortDirection): number {
