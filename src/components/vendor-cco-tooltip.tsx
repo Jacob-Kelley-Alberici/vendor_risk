@@ -85,7 +85,7 @@ export function VendorCcoTooltip({
                 return (
                   <tr className={Number(row["[Is Alarming]"]) ? "alarming-row" : ""} key={`${String(field(row, "head_created_at"))}-${index}`}>
                     <td>
-                      <span className="tooltip-title-cell" title={title}>
+                      <span className="tooltip-title-cell" aria-label={title}>
                         {title}
                       </span>
                     </td>

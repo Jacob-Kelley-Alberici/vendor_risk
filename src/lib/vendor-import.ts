@@ -30,10 +30,49 @@ export function matchVendorCandidates<T extends { vendorName: string }>(candidat
   return candidates.map((candidate) => { const exact = vendors.find((vendor) => normalizeVendorName(vendor.vendorName) === candidate.normalized); if (exact) return { candidate: candidate.name, match: exact, confidence: 1 }; const ranked = vendors.map((vendor) => ({ vendor, score: similarity(candidate.normalized, normalizeVendorName(vendor.vendorName)) })).sort((a, b) => b.score - a.score); const best = ranked[0]; const ambiguous = ranked[1] && best.score - ranked[1].score < 0.06; return best && best.score >= 0.86 && !ambiguous ? { candidate: candidate.name, match: best.vendor, confidence: best.score } : { candidate: candidate.name, confidence: best?.score ?? 0 }; });
 }
 
-export function exportVendorNames(vendorNames: string[], fileName = "team-vendors.xlsx"): void {
-  const rows = [["Vendor"], ...vendorNames.map((vendorName) => [vendorName])];
-  const worksheet = XLSX.utils.aoa_to_sheet(rows);
-  const workbook = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(workbook, worksheet, "Team");
-  XLSX.writeFile(workbook, fileName);
+function csvEscape(value: string): string {
+  return `"${value.replaceAll('"', '""')}"`;
+}
+
+function triggerDownload(blob: Blob, fileName: string): void {
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = fileName;
+  anchor.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 0);
+}
+
+export async function exportVendorNames(vendorNames: string[], fileName = "team-vendors.csv"): Promise<void> {
+  const rows = ["Vendor", ...vendorNames].map(csvEscape).join("\r\n");
+  const blob = new Blob([rows], { type: "text/csv;charset=utf-8" });
+  const pickerWindow = window as Window & {
+    showSaveFilePicker?: (options?: Record<string, unknown>) => Promise<{
+      createWritable: () => Promise<{ write: (data: Blob) => Promise<void>; close: () => Promise<void> }>;
+    }>;
+  };
+
+  if (typeof pickerWindow.showSaveFilePicker !== "function") {
+    triggerDownload(blob, fileName);
+    return;
+  }
+
+  try {
+    const handle = await pickerWindow.showSaveFilePicker({
+      suggestedName: fileName,
+      types: [
+        {
+          description: "CSV file",
+          accept: { "text/csv": [".csv"] },
+        },
+      ],
+    });
+    const writable = await handle.createWritable();
+    await writable.write(blob);
+    await writable.close();
+  } catch (error) {
+    const name = error instanceof DOMException ? error.name : "";
+    if (name === "AbortError") return;
+    triggerDownload(blob, fileName);
+  }
 }

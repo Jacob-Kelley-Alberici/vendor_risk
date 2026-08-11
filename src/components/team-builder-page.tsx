@@ -1,8 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { VegaVisual, useCssTheme } from "@microsoft/fabric-visuals";
 import type { DataTable, InteractionEvent } from "@microsoft/fabric-visuals-core";
 import { ChevronDown, CircleHelp, Download, FileUp, Search, X } from "lucide-react";
+import { ColumnDefinitionsDialog } from "@/components/column-definitions-dialog";
 import { PageHeader } from "@/components/page-header";
+import { vendorAnalyticsColumns } from "@/components/vendor-analytics-columns";
 import { VendorCcoTooltip, type HoveredVendor } from "@/components/vendor-cco-tooltip";
 import { VendorAnalyticsTable, type VendorAnalyticsRow } from "@/components/vendor-analytics-table";
 import { useSemanticModelQuery } from "@/hooks/use-semantic-model-query";
@@ -56,11 +58,14 @@ export function TeamBuilderPage({
   const [notice, setNotice] = useState("");
   const [focusedVendorKey, setFocusedVendorKey] = useState<string | null>(null);
   const [hovered, setHovered] = useState<HoveredVendor | null>(null);
+  const [showDefinitions, setShowDefinitions] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const closeTooltipTimer = useRef<number | undefined>(undefined);
   const showTooltipTimer = useRef<number | undefined>(undefined);
   const pendingVendor = useRef<string | undefined>(undefined);
   const theme = useCssTheme();
+  const deferredSelectorSearch = useDeferredValue(selectorSearch);
+  const deferredTableSearch = useDeferredValue(tableSearch);
 
   const catalog = useSemanticModelQuery(vendorCatalog(companyIds));
   const vendors = useMemo<Vendor[]>(
@@ -75,8 +80,8 @@ export function TeamBuilderPage({
   );
   const vendorByKey = useMemo(() => new Map(vendors.map((vendor) => [vendor.vendorKey, vendor])), [vendors]);
   const filteredSelectorVendors = useMemo(
-    () => vendors.filter((vendor) => vendor.vendorName.toLowerCase().includes(selectorSearch.toLowerCase())),
-    [selectorSearch, vendors],
+    () => vendors.filter((vendor) => vendor.vendorName.toLowerCase().includes(deferredSelectorSearch.toLowerCase())),
+    [deferredSelectorSearch, vendors],
   );
   const groups = useMemo(() => {
     const result = new Map<string, { divisionCode: string; divisionLabel: string; vendors: Vendor[] }>();
@@ -135,10 +140,10 @@ export function TeamBuilderPage({
     [rawTable],
   );
   const rankedRows = useMemo(
-    () => rankVendorRows(tableRows, { focusedVendorKey, searchQuery: tableSearch }),
-    [focusedVendorKey, tableRows, tableSearch],
+    () => rankVendorRows(tableRows, { focusedVendorKey, searchQuery: deferredTableSearch }),
+    [deferredTableSearch, focusedVendorKey, tableRows],
   );
-  const searchMatches = useMemo(() => getMatchingVendorKeys(tableRows, tableSearch), [tableRows, tableSearch]);
+  const searchMatches = useMemo(() => getMatchingVendorKeys(tableRows, deferredTableSearch), [deferredTableSearch, tableRows]);
   const chartData = useMemo(
     () => analyticsTable(analyticsDataTable, { focusedVendorKey, searchVendorKeys: searchMatches }),
     [analyticsDataTable, focusedVendorKey, searchMatches],
@@ -307,7 +312,7 @@ export function TeamBuilderPage({
                 const divisionSelected = selectedDivisionIds.includes(group.divisionCode);
                 return (
                   <section key={group.divisionCode}>
-                    <button className="division-toggle" onClick={() => setOpen((current) => ({ ...current, [group.divisionCode]: !current[group.divisionCode] }))}>
+                    <button type="button" className="division-toggle" onClick={() => setOpen((current) => ({ ...current, [group.divisionCode]: !current[group.divisionCode] }))}>
                       <span className="division-toggle-main">
                         <input
                           type="checkbox"
@@ -320,7 +325,7 @@ export function TeamBuilderPage({
                         />
                         {group.divisionLabel}
                       </span>
-                      <span>{group.vendors.length}</span>
+                      <span className="division-toggle-count">{group.vendors.length}</span>
                       <ChevronDown size={15} className={open[group.divisionCode] ? "open" : ""} />
                     </button>
                     {open[group.divisionCode]
@@ -341,7 +346,13 @@ export function TeamBuilderPage({
             <FileUp size={17} />
             Import vendor list
           </button>
-          <button className="import-button secondary-action" disabled={!explicitSelectionActive} onClick={() => exportVendorNames(explicitTeamNames)}>
+          <button
+            className="import-button secondary-action"
+            disabled={!explicitSelectionActive}
+            onClick={() => {
+              void exportVendorNames(explicitTeamNames);
+            }}
+          >
             <Download size={17} />
             Save Team
           </button>
@@ -396,10 +407,16 @@ export function TeamBuilderPage({
           <section className="team-table">
             <div className="table-panel-header">
               <h2>Team Data</h2>
-              <label className="table-search">
-                <Search size={16} />
-                <input value={tableSearch} onChange={(event) => setTableSearch(event.target.value)} placeholder="Search vendors in table" />
-              </label>
+              <div className="table-panel-actions">
+                <button type="button" className="help-button secondary-action" onClick={() => setShowDefinitions(true)}>
+                  <CircleHelp size={16} />
+                  Definitions
+                </button>
+                <label className="table-search">
+                  <Search size={16} />
+                  <input value={tableSearch} onChange={(event) => setTableSearch(event.target.value)} placeholder="Search vendors in table" />
+                </label>
+              </div>
             </div>
             <div
               className="vendor-grid-scroll"
@@ -418,6 +435,12 @@ export function TeamBuilderPage({
       {hovered ? (
         <VendorCcoTooltip hovered={hovered} detail={detailRows} loading={detail.isLoading} mode="vendor" onPointerEnter={cancelTooltipClose} onPointerLeave={scheduleTooltipClose} />
       ) : null}
+      <ColumnDefinitionsDialog
+        title="Team Data"
+        definitions={vendorAnalyticsColumns.map(({ label, description }) => ({ label, description }))}
+        open={showDefinitions}
+        onClose={() => setShowDefinitions(false)}
+      />
     </main>
   );
 }

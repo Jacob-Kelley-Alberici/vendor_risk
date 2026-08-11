@@ -7,6 +7,7 @@ export function installSensitiveConsoleRedaction(): void {
     if (target[REDACTION_INSTALLED_KEY]) return;
 
     const originalLog = console.log.bind(console);
+    const originalWarn = console.warn.bind(console);
     target[REDACTION_INSTALLED_KEY] = true;
 
     console.log = (...args: unknown[]) => {
@@ -17,5 +18,14 @@ export function installSensitiveConsoleRedaction(): void {
         }
 
         originalLog(...args);
+    };
+
+    console.warn = (...args: unknown[]) => {
+        const first = typeof args[0] === "string" ? args[0] : "";
+        if (first.includes("No active session to sign out from")) {
+            return;
+        }
+
+        originalWarn(...args);
     };
 }

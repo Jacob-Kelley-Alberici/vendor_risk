@@ -1,14 +1,17 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { VegaVisual, useCssTheme } from "@microsoft/fabric-visuals";
 import type { DataTable, InteractionEvent } from "@microsoft/fabric-visuals-core";
 import { BarChart3, Check, ChevronDown, CircleHelp, MoonStar, RotateCcw, Search, ShieldAlert, SunMedium, Target, Users, X } from "lucide-react";
 import { AuthGate } from "@/components/auth-gate.component";
+import { ColumnDefinitionsDialog } from "@/components/column-definitions-dialog";
 import { CompanyLogo } from "@/components/company-logo";
 import { DashboardGuide } from "@/components/dashboard-guide";
 import { PageHeader } from "@/components/page-header";
 import { TeamBuilderPage } from "@/components/team-builder-page";
+import { vendorAnalyticsColumns } from "@/components/vendor-analytics-columns";
 import { VendorCcoTooltip, type HoveredVendor } from "@/components/vendor-cco-tooltip";
 import { VendorAnalyticsTable, type VendorAnalyticsRow } from "@/components/vendor-analytics-table";
+import { useDismissibleLayer } from "@/hooks/use-dismissible-layer";
 import { useSemanticModelQuery } from "@/hooks/use-semantic-model-query";
 import { useAppTheme } from "@/hooks/use-theme";
 import { toDataTable, toRecordRows } from "@/lib/to-data-table";
@@ -71,17 +74,25 @@ function MultiSelectFilter({
   onChange: (values: string[]) => void;
 }) {
   const [search, setSearch] = useState("");
+  const [open, setOpen] = useState(false);
+  const rootRef = useDismissibleLayer<HTMLDivElement>({ open, onDismiss: () => setOpen(false) });
   const matching = options.filter((option) => String(option["[Label]"]).toLowerCase().includes(search.toLowerCase()));
 
   return (
-    <div className="filter-field">
+    <div ref={rootRef} className="filter-field">
       <span>{label}</span>
-      <details className="filter-menu">
-        <summary>
+      <div className={`filter-menu${open ? " open" : ""}`}>
+        <button
+          type="button"
+          className="filter-menu-trigger"
+          aria-expanded={open}
+          onClick={() => setOpen((current) => !current)}
+        >
           {values.length ? `${values.length} selected` : "All"}
           <ChevronDown size={15} />
-        </summary>
-        <div className="filter-popover">
+        </button>
+        {open ? (
+          <div className="filter-popover">
           <label className="filter-search">
             <Search size={15} />
             <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={`Find ${label.toLowerCase()}`} />
@@ -108,8 +119,9 @@ function MultiSelectFilter({
               Clear selection
             </button>
           ) : null}
-        </div>
-      </details>
+          </div>
+        ) : null}
+      </div>
     </div>
   );
 }
@@ -125,10 +137,11 @@ function ProjectFilter({
 }) {
   const [search, setSearch] = useState("");
   const [open, setOpen] = useState(false);
+  const rootRef = useDismissibleLayer<HTMLDivElement>({ open, onDismiss: () => setOpen(false) });
   const matches = options.filter((option) => String(option["[Label]"]).toLowerCase().includes(search.toLowerCase())).slice(0, 100);
 
   return (
-    <div className="filter-field project-filter">
+    <div ref={rootRef} className="filter-field project-filter">
       <span>Project</span>
       <div className="project-search">
         <Search size={16} />
@@ -233,10 +246,12 @@ function Dashboard({
   const [tableSearch, setTableSearch] = useState("");
   const [focusedVendorKey, setFocusedVendorKey] = useState<string | null>(null);
   const [hovered, setHovered] = useState<HoveredVendor | null>(null);
+  const [showDefinitions, setShowDefinitions] = useState(false);
   const closeTooltipTimer = useRef<number | undefined>(undefined);
   const showTooltipTimer = useRef<number | undefined>(undefined);
   const pendingVendor = useRef<string | undefined>(undefined);
   const theme = useCssTheme();
+  const deferredTableSearch = useDeferredValue(tableSearch);
 
   const filters = useMemo<DashboardFilters>(
     () => ({
@@ -280,10 +295,10 @@ function Dashboard({
     [vendors.data],
   );
   const rankedRows = useMemo(
-    () => rankVendorRows(vendorRows, { focusedVendorKey, searchQuery: tableSearch }),
-    [focusedVendorKey, tableSearch, vendorRows],
+    () => rankVendorRows(vendorRows, { focusedVendorKey, searchQuery: deferredTableSearch }),
+    [deferredTableSearch, focusedVendorKey, vendorRows],
   );
-  const searchMatches = useMemo(() => getMatchingVendorKeys(vendorRows, tableSearch), [tableSearch, vendorRows]);
+  const searchMatches = useMemo(() => getMatchingVendorKeys(vendorRows, deferredTableSearch), [deferredTableSearch, vendorRows]);
   const scatterTable = useMemo(() => {
     if (!vendorTable) return undefined;
     return decorateScatterTable(withRoundedSize(vendorTable), { focusedVendorKey, searchVendorKeys: searchMatches });
@@ -457,10 +472,16 @@ function Dashboard({
       <section className="table-panel">
         <div className="table-panel-header">
           <h2>{mode === "vendor" ? "Vendor Data: Historical" : "Vendor Data"}</h2>
-          <label className="table-search">
-            <Search size={16} />
-            <input value={tableSearch} onChange={(event) => setTableSearch(event.target.value)} placeholder="Search vendors in table" />
-          </label>
+          <div className="table-panel-actions">
+            <button type="button" className="help-button secondary-action" onClick={() => setShowDefinitions(true)}>
+              <CircleHelp size={16} />
+              Definitions
+            </button>
+            <label className="table-search">
+              <Search size={16} />
+              <input value={tableSearch} onChange={(event) => setTableSearch(event.target.value)} placeholder="Search vendors in table" />
+            </label>
+          </div>
         </div>
         {rankedRows.length ? (
           <div
@@ -488,6 +509,12 @@ function Dashboard({
           onPointerLeave={scheduleTooltipClose}
         />
       ) : null}
+      <ColumnDefinitionsDialog
+        title={mode === "vendor" ? "Vendor Data: Historical" : "Vendor Data"}
+        definitions={vendorAnalyticsColumns.map(({ label, description }) => ({ label, description }))}
+        open={showDefinitions}
+        onClose={() => setShowDefinitions(false)}
+      />
     </main>
   );
 }
@@ -516,7 +543,7 @@ export default function App() {
         <aside className="side-nav">
           <div className="side-brand">
             <CompanyLogo companyLabel={selectedCompanyLabel} className="side-brand-logo" />
-            <div>
+            <div className="side-brand-copy">
               <b>Vendor Analytics</b>
               <p>{refreshDateRow?.["[Refresh Date]"] ? String(refreshDateRow["[Refresh Date]"]) : "Loading data date..."}</p>
             </div>

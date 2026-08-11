@@ -21,6 +21,14 @@ npm run test:fabric
 
 Keep Terminal 1 running during all visual validation. `npm run test:fabric` normally exits after launching the browser; that is expected.
 
+If `npm run test:fabric` prints a `playwright-cli` skill mismatch warning, fix that before debugging Fabric or iframe behavior:
+
+```powershell
+npx playwright-cli install --skills=agents
+```
+
+Do not use bare `playwright-cli ...` unless it is already on PATH. In this repo, prefer `npx playwright-cli ...`.
+
 Do not change ports during ordinary work. The project convention is a fixed `5173`:
 
 - `vite.config.ts` reads `DEV_PORT` but defaults to `5173` with `strictPort: true`.
@@ -52,6 +60,8 @@ Do not change ports during ordinary work. The project convention is a fixed `517
    ```
 
    Confirm a frame URL starts with `http://localhost:5173` and the snapshot contains expected app controls and data.
+
+   A first `npm run test:fabric` run may land on a Fabric sign-in page, while a follow-up `snapshot` succeeds after the persistent session finishes redirecting. Treat the snapshot and screenshot as the source of truth, not the initial launch output alone.
 
 4. Check console output. Treat Fabric portal noise as non-app noise; errors whose source starts with `http://localhost:5173` are app errors and must be investigated.
 
@@ -123,6 +133,29 @@ An iframe whose URL begins with `chrome-error` indicates Local Network Access bl
 
 and that the Vite server is the current project server.
 
+If `run-code` shows the outer app-backend frame but the innermost frame is `chrome-error://chromewebdata/`, use this interpretation:
+
+- If the same printed Fabric URL works in a normal signed-in Edge or Chrome window while Vite is running, the app and `devUri` are healthy.
+- In that case, the failure is specific to the persistent Playwright `fabric` session, usually stale or corrupted browser-profile state rather than bad app code.
+
+Recovery path:
+
+```powershell
+npx playwright-cli -s=fabric close
+npx playwright-cli -s=fabric delete-data
+npm run test:fabric
+npx playwright-cli -s=fabric snapshot
+```
+
+This clears the saved `fabric` browser profile, so expect to sign in again in that session. Use this reset only after confirming:
+
+- `npm run dev` is serving `http://localhost:5173`
+- `Invoke-WebRequest http://localhost:5173 -UseBasicParsing` returns HTTP `200`
+- the response headers include `Access-Control-Allow-Private-Network: true`
+- the printed Fabric URL loads successfully in a normal browser window
+
+If the reset succeeds, the snapshot should move from the loading cloud / `chrome-error://chromewebdata/` state to actual app content such as KPI cards, visuals, buttons, and grid rows.
+
 ### The app renders, but charts or layout are suspicious
 
 Take a screenshot, inspect the nested app frame, and check:
@@ -167,5 +200,24 @@ Explain the pairing plainly:
 - A success message from `test:fabric` means Playwright navigated to the portal; the later snapshot/screenshot confirms whether the app actually rendered.
 - The full Fabric URL printed by `test:fabric` is valid. The `.playwright-cli/*.yml` snapshot link is only an accessibility-tree record, not a visual dashboard.
 - The user can paste the printed Fabric URL into their regular signed-in Edge browser while Vite is running to visually view the same local build.
+
+Recommended daily routine:
+
+```powershell
+# Terminal 1
+npm run dev
+
+# Terminal 2
+npm run test:fabric
+npx playwright-cli -s=fabric snapshot
+npx playwright-cli -s=fabric screenshot --filename=.playwright-cli\fabric-live.png
+npx playwright-cli -s=fabric console
+```
+
+Interpretation rules from the August 11, 2026 vendor-risk recovery:
+
+- If `test:fabric` works but `snapshot` says the `fabric` browser is not open, reopen it with `npm run test:fabric` after any install/reset.
+- If `test:fabric` opens a sign-in page but a follow-up `snapshot` shows the real item title and app structure, the session recovered successfully.
+- If `snapshot` shows KPI cards, Vega visuals, data-grid headers, buttons like `Definitions`, and row data, Playwright is successfully validating the embedded app.
 
 For the ordinary daily routine, tell the user to run `npm run dev`, keep it open, run `npm run test:fabric` in a second terminal, and use `npx playwright-cli -s=fabric close` plus `Ctrl+C` when done. Only investigate port ownership when `5173` reports a conflict.
