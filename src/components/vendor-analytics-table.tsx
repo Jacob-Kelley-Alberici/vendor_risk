@@ -88,10 +88,13 @@ export function VendorAnalyticsTable({
   useEffect(() => {
     if (!rootRef.current) return;
 
-    const headers = Array.from(rootRef.current.querySelectorAll<HTMLElement>('[role="columnheader"]'));
+    const headers = Array.from(rootRef.current.querySelectorAll<HTMLElement>("thead th"));
+    const headerRow = headers[0]?.closest<HTMLElement>("tr");
+    headerRow?.classList.add("vendor-grid-header-row");
     headers.forEach((header, index) => {
       const column = vendorAnalyticsColumns[index];
       if (!column) return;
+      header.classList.add("vendor-grid-header-cell");
       header.title = column.description;
       header.setAttribute("aria-label", `${column.label}. ${column.description}`);
       header.dataset.headerTooltip = column.description;

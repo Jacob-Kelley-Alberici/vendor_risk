@@ -439,7 +439,8 @@ function Dashboard({
                     setFocusedVendorKey(null);
                     return;
                   }
-                  setFocusedVendorKey(getVendorKeyFromInteraction(events));
+                  const nextVendorKey = getVendorKeyFromInteraction(events);
+                  setFocusedVendorKey((current) => (current === nextVendorKey ? null : nextVendorKey));
                 }}
               />
             </div>

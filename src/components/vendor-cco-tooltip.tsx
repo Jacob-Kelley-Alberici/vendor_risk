@@ -1,3 +1,4 @@
+import { TruncatedHoverText } from "@/components/truncated-hover-text";
 import type { DashboardMode } from "@/queries/vendor-risk";
 
 type Row = Record<string, unknown>;
@@ -85,9 +86,7 @@ export function VendorCcoTooltip({
                 return (
                   <tr className={Number(row["[Is Alarming]"]) ? "alarming-row" : ""} key={`${String(field(row, "head_created_at"))}-${index}`}>
                     <td>
-                      <span className="tooltip-title-cell" aria-label={title}>
-                        {title}
-                      </span>
+                      <TruncatedHoverText text={title} className="tooltip-title-cell" />
                     </td>
                     <td>{String(field(row, "job_sub_job") ?? "-")}</td>
                     <td>{formatDate(field(row, "head_created_at"))}</td>

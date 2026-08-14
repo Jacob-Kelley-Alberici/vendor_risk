@@ -313,7 +313,7 @@ export function TeamBuilderPage({
                 return (
                   <section key={group.divisionCode}>
                     <button type="button" className="division-toggle" onClick={() => setOpen((current) => ({ ...current, [group.divisionCode]: !current[group.divisionCode] }))}>
-                      <span className="division-toggle-main">
+                      <span className="division-toggle-checkbox">
                         <input
                           type="checkbox"
                           checked={divisionSelected}
@@ -323,6 +323,8 @@ export function TeamBuilderPage({
                           }}
                           onClick={(event) => event.stopPropagation()}
                         />
+                      </span>
+                      <span className="division-toggle-label" title={group.divisionLabel} aria-label={group.divisionLabel}>
                         {group.divisionLabel}
                       </span>
                       <span className="division-toggle-count">{group.vendors.length}</span>
@@ -395,7 +397,8 @@ export function TeamBuilderPage({
                   setFocusedVendorKey(null);
                   return;
                 }
-                setFocusedVendorKey(getVendorKeyFromInteraction(events));
+                const nextVendorKey = getVendorKeyFromInteraction(events);
+                setFocusedVendorKey((current) => (current === nextVendorKey ? null : nextVendorKey));
               }}
             />
           </div>
