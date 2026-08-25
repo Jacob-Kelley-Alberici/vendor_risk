@@ -12,8 +12,8 @@ export function PageHeader({
   return (
     <header className="page-header">
       <div className="page-header-copy">
-        <p>{label}</p>
-        {description ? <h1>{description}</h1> : null}
+        <h1>{label}</h1>
+        {description ? <p>{description}</p> : null}
       </div>
       {actions ? <div className="page-header-actions">{actions}</div> : null}
     </header>

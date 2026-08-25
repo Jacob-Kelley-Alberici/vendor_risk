@@ -223,11 +223,18 @@ export function TeamBuilderPage({
     if (hovered?.vendorKey === target.dataset.vendorKey || pendingVendor.current === target.dataset.vendorKey) return;
     cancelTooltipShow();
     setHovered(null);
+    const triggerRect = target.getBoundingClientRect();
     const next = {
       vendorKey: target.dataset.vendorKey,
       vendorName: target.dataset.vendorName ?? "Vendor",
-      x: event.clientX,
-      y: event.clientY,
+      triggerRect: {
+        top: triggerRect.top,
+        right: triggerRect.right,
+        bottom: triggerRect.bottom,
+        left: triggerRect.left,
+        width: triggerRect.width,
+        height: triggerRect.height,
+      },
     };
     pendingVendor.current = next.vendorKey;
     showTooltipTimer.current = window.setTimeout(() => {

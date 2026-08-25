@@ -1,9 +1,14 @@
+import { useLayoutEffect, useRef, useState } from "react";
 import { TruncatedHoverText } from "@/components/truncated-hover-text";
 import type { DashboardMode } from "@/queries/vendor-risk";
 
 type Row = Record<string, unknown>;
 
-export type HoveredVendor = { vendorKey: string; vendorName: string; x: number; y: number };
+export type HoveredVendor = {
+  vendorKey: string;
+  vendorName: string;
+  triggerRect: { top: number; right: number; bottom: number; left: number; width: number; height: number };
+};
 
 function formatPercent(number: number | null | undefined, decimals = 0): string {
   return number == null || !Number.isFinite(number) ? "" : `${(number * 100).toFixed(decimals)}%`;
@@ -44,20 +49,42 @@ export function VendorCcoTooltip({
   onPointerEnter: () => void;
   onPointerLeave: () => void;
 }) {
+  const tooltipRef = useRef<HTMLElement>(null);
+  const [position, setPosition] = useState({ left: 12, top: 12 });
   const project = mode === "project";
   const prefix = project ? "CCO_line_item_project_fact" : "CCO_Fact";
-  const tooltipHeight = Math.min(window.innerHeight - 24, 650);
-  const left = Math.min(hovered.x + 18, window.innerWidth - 1160);
-  const top = Math.min(hovered.y + 18, window.innerHeight - tooltipHeight - 12);
+  const gap = 12;
   const field = (row: Row, name: string) => row[`${prefix}[${name}]`];
   const titleField = (row: Row) => (project ? row["[Title]"] : field(row, "title"));
 
+  useLayoutEffect(() => {
+    const element = tooltipRef.current;
+    if (!element) return;
+
+    const rect = element.getBoundingClientRect();
+    const left = Math.max(
+      12,
+      Math.min(
+        hovered.triggerRect.left,
+        window.innerWidth - rect.width - 12,
+      ),
+    );
+    const aboveTop = hovered.triggerRect.top - rect.height - gap;
+    const belowTop = hovered.triggerRect.bottom + gap;
+    const top = aboveTop >= 12
+      ? aboveTop
+      : Math.min(Math.max(12, belowTop), window.innerHeight - rect.height - 12);
+
+    setPosition({ left, top });
+  }, [hovered.triggerRect.bottom, hovered.triggerRect.left, hovered.triggerRect.top]);
+
   return (
     <aside
+      ref={tooltipRef}
       className="vendor-tooltip"
       onPointerEnter={onPointerEnter}
       onPointerLeave={onPointerLeave}
-      style={{ left: Math.max(12, left), top: Math.max(12, top) }}
+      style={{ left: position.left, top: position.top }}
     >
       <header>
         <strong>{hovered.vendorName}</strong>

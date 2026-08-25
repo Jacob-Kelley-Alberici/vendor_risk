@@ -27,6 +27,7 @@ type ProjectGroup = {
   jobNumber: string;
   title: string;
   projects: FilterOption[];
+  matchesSearch: boolean;
 };
 
 const emptyFilters: DashboardFilters = { companies: [], divisions: [], projects: [] };
@@ -168,21 +169,20 @@ function ProjectFilter({
         );
         const names = sortedProjects.map((project) => optionText(project, "JobName")).filter(Boolean);
         const title = names.sort((left, right) => left.length - right.length || left.localeCompare(right))[0] || optionText(sortedProjects[0], "Label") || jobNumber;
-        return { jobNumber, title, projects: sortedProjects };
-      })
-      .filter((group) => {
-        if (!query) return true;
-        return (
-          group.jobNumber.toLowerCase().includes(query) ||
-          group.title.toLowerCase().includes(query) ||
-          group.projects.some((project) =>
+        const matchesSearch =
+          !query ||
+          jobNumber.toLowerCase().includes(query) ||
+          title.toLowerCase().includes(query) ||
+          sortedProjects.some((project) =>
             [optionText(project, "Label"), optionText(project, "SubJobNumber"), optionText(project, "JobSubJob")]
               .join(" ")
               .toLowerCase()
               .includes(query),
-          )
-        );
+          );
+
+        return { jobNumber, title, projects: sortedProjects, matchesSearch };
       })
+      .filter((group) => group.matchesSearch)
       .sort((left, right) => left.jobNumber.localeCompare(right.jobNumber, undefined, { numeric: true }));
   }, [options, query]);
   const selectedLabels = useMemo(() => {
@@ -219,7 +219,15 @@ function ProjectFilter({
               {groups.map((group) => {
                 const groupIds = group.projects.map((project) => optionText(project, "Value")).filter(Boolean);
                 const selectedCount = groupIds.filter((projectId) => selected.has(projectId)).length;
-                const groupOpen = openGroups[group.jobNumber] ?? Boolean(query);
+                const matchingProjects = query
+                  ? group.projects.filter((project) =>
+                      [optionText(project, "Label"), optionText(project, "SubJobNumber"), optionText(project, "JobSubJob"), group.jobNumber, group.title]
+                        .join(" ")
+                        .toLowerCase()
+                        .includes(query),
+                    )
+                  : group.projects;
+                const groupOpen = query ? matchingProjects.length > 0 : Boolean(openGroups[group.jobNumber]);
                 return (
                   <section key={group.jobNumber} className="project-group">
                     <div className="project-group-row">
@@ -249,7 +257,7 @@ function ProjectFilter({
                     </div>
                     {groupOpen ? (
                       <div className="project-subjobs">
-                        {group.projects.map((project) => {
+                        {matchingProjects.map((project) => {
                           const projectId = optionText(project, "Value");
                           const checked = selected.has(projectId);
                           const subJob = optionText(project, "SubJobNumber") || optionText(project, "JobSubJob") || projectId;
@@ -453,11 +461,18 @@ function Dashboard({
     if (hovered?.vendorKey === target.dataset.vendorKey || pendingVendor.current === target.dataset.vendorKey) return;
     cancelTooltipShow();
     setHovered(null);
+    const triggerRect = target.getBoundingClientRect();
     const next = {
       vendorKey: target.dataset.vendorKey,
       vendorName: target.dataset.vendorName ?? "Vendor",
-      x: event.clientX,
-      y: event.clientY,
+      triggerRect: {
+        top: triggerRect.top,
+        right: triggerRect.right,
+        bottom: triggerRect.bottom,
+        left: triggerRect.left,
+        width: triggerRect.width,
+        height: triggerRect.height,
+      },
     };
     pendingVendor.current = next.vendorKey;
     showTooltipTimer.current = window.setTimeout(() => {

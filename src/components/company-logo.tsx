@@ -10,7 +10,7 @@ export function CompanyLogo({
   companyLabels?: string[];
   className?: string;
 }) {
-  const labels = companyLabels?.length ? companyLabels : [companyLabel ?? "Alberici"];
+  const labels = [...new Set(companyLabels?.length ? companyLabels : [companyLabel ?? "Alberici"])];
   const logos = labels.map((label) => {
     const useFlintco = label.toLowerCase().includes("flintco");
     return {
