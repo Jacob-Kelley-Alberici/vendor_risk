@@ -1,11 +1,38 @@
 DEFINE
     VAR _Options = DISTINCT(
         UNION(
-            SELECTCOLUMNS(FILTER('Dim_Company', 'Dim_Company'[head_company_id] IN {15815, 18102}), "Type", "company", "Value", FORMAT('Dim_Company'[head_company_id], "0"), "Label", 'Dim_Company'[Company Name]),
-            SELECTCOLUMNS(FILTER('Dim_Vendor', NOT ISBLANK('Dim_Vendor'[division_code]) && 'Dim_Vendor'[division_code] <> "Unknown"), "Type", "division", "Value", FORMAT('Dim_Vendor'[division_code], "00"), "Label", FORMAT('Dim_Vendor'[division_code], "00")),
-            SELECTCOLUMNS('Dim_Project', "Type", "project", "Value", FORMAT('Dim_Project'[head_project_id], "0"), "Label", 'Dim_Project'[project_display_name])
+            SELECTCOLUMNS(
+                FILTER('Dim_Company', 'Dim_Company'[head_company_id] IN {15815, 18102}),
+                "Type", "company",
+                "Value", FORMAT('Dim_Company'[head_company_id], "0"),
+                "Label", 'Dim_Company'[Company Name],
+                "JobNumber", BLANK(),
+                "SubJobNumber", BLANK(),
+                "JobName", BLANK(),
+                "JobSubJob", BLANK()
+            ),
+            SELECTCOLUMNS(
+                FILTER('Dim_Vendor', NOT ISBLANK('Dim_Vendor'[division_code]) && 'Dim_Vendor'[division_code] <> "Unknown"),
+                "Type", "division",
+                "Value", FORMAT('Dim_Vendor'[division_code], "00"),
+                "Label", FORMAT('Dim_Vendor'[division_code], "00"),
+                "JobNumber", BLANK(),
+                "SubJobNumber", BLANK(),
+                "JobName", BLANK(),
+                "JobSubJob", BLANK()
+            ),
+            SELECTCOLUMNS(
+                'Dim_Project',
+                "Type", "project",
+                "Value", FORMAT('Dim_Project'[head_project_id], "0"),
+                "Label", 'Dim_Project'[project_display_name],
+                "JobNumber", 'Dim_Project'[job_number],
+                "SubJobNumber", 'Dim_Project'[sub_job_number],
+                "JobName", 'Dim_Project'[job_name],
+                "JobSubJob", 'Dim_Project'[job_sub_job]
+            )
         )
     )
 EVALUATE
     _Options
-ORDER BY [Type] ASC, [Value] ASC
+ORDER BY [Type] ASC, [JobNumber] ASC, [SubJobNumber] ASC, [Value] ASC

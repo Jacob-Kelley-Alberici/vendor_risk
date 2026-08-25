@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { DataGrid, type GridColumnDef, type Row as GridRow } from "@microsoft/fabric-datagrid";
 import { useCssTheme } from "@microsoft/fabric-visuals";
 import type { InteractionEvent } from "@microsoft/fabric-visuals-core";
@@ -48,7 +48,8 @@ export function VendorAnalyticsTable({
   const theme = useCssTheme();
   const rootRef = useRef<HTMLDivElement>(null);
   const gridRows = useMemo(() => rows.map(toGridRow), [rows]);
-  const columns = useMemo<GridColumnDef[]>(
+  const [columnOrder, setColumnOrder] = useState<string[]>(() => vendorAnalyticsColumns.map((column) => column.id));
+  const defaultColumns = useMemo<GridColumnDef[]>(
     () =>
       vendorAnalyticsColumns.map((column) => ({
         id: column.id,
@@ -84,6 +85,16 @@ export function VendorAnalyticsTable({
       })),
     [onFocusedVendorChange],
   );
+  const knownColumnIds = useMemo(() => new Set(defaultColumns.map((column) => column.id)), [defaultColumns]);
+  const columns = useMemo(() => {
+    const byId = new Map(defaultColumns.map((column) => [column.id, column]));
+    const ordered = columnOrder.flatMap((columnId) => {
+      const column = byId.get(columnId);
+      return column ? [column] : [];
+    });
+    const missing = defaultColumns.filter((column) => !columnOrder.includes(column.id));
+    return [...ordered, ...missing];
+  }, [columnOrder, defaultColumns]);
 
   useEffect(() => {
     if (!rootRef.current) return;
@@ -108,6 +119,9 @@ export function VendorAnalyticsTable({
         data={gridRows}
         pageSize={pageSize}
         theme={theme}
+        onColumnsChange={(nextColumns) => {
+          setColumnOrder(nextColumns.map((column) => column.id).filter((columnId) => knownColumnIds.has(columnId)));
+        }}
         onInteraction={(events: InteractionEvent[]) => {
           const lastEvent = events.at(-1);
           if (!lastEvent || !onFocusedVendorChange) return;
@@ -118,7 +132,6 @@ export function VendorAnalyticsTable({
         capabilities={{
           disableFiltering: true,
           disableColumnResize: true,
-          disableColumnReorder: true,
           disableSelection: false,
         }}
       />

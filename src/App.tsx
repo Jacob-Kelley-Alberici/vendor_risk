@@ -1,12 +1,13 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { VegaVisual, useCssTheme } from "@microsoft/fabric-visuals";
 import type { DataTable, InteractionEvent } from "@microsoft/fabric-visuals-core";
-import { BarChart3, Check, ChevronDown, CircleHelp, MoonStar, RotateCcw, Search, ShieldAlert, SunMedium, Target, Users, X } from "lucide-react";
+import { BarChart3, Check, ChevronDown, CircleHelp, MoonStar, RotateCcw, Search, ShieldAlert, SunMedium, Target, Users } from "lucide-react";
 import { AuthGate } from "@/components/auth-gate.component";
 import { ColumnDefinitionsDialog } from "@/components/column-definitions-dialog";
 import { CompanyLogo } from "@/components/company-logo";
 import { DashboardGuide } from "@/components/dashboard-guide";
 import { PageHeader } from "@/components/page-header";
+import { ScatterDetailsButton, ScatterLegend } from "@/components/scatter-plot-guide";
 import { TeamBuilderPage } from "@/components/team-builder-page";
 import { vendorAnalyticsColumns } from "@/components/vendor-analytics-columns";
 import { VendorCcoTooltip, type HoveredVendor } from "@/components/vendor-cco-tooltip";
@@ -22,6 +23,11 @@ type Row = Record<string, unknown>;
 type Page = "monitoring" | "team";
 type FilterOption = Row;
 type AttentionCount = { label: string; count: number; share: number };
+type ProjectGroup = {
+  jobNumber: string;
+  title: string;
+  projects: FilterOption[];
+};
 
 const emptyFilters: DashboardFilters = { companies: [], divisions: [], projects: [] };
 
@@ -60,6 +66,10 @@ function attentionLabel(input: unknown): string {
 
 function text(input: unknown): string {
   return input == null ? "" : String(input);
+}
+
+function optionText(option: FilterOption, key: string): string {
+  return text(option[`[${key}]`]);
 }
 
 function MultiSelectFilter({
@@ -127,65 +137,144 @@ function MultiSelectFilter({
 }
 
 function ProjectFilter({
-  value,
+  values,
   options,
   onChange,
 }: {
-  value?: string;
+  values: string[];
   options: FilterOption[];
-  onChange: (value?: string) => void;
+  onChange: (values: string[]) => void;
 }) {
   const [search, setSearch] = useState("");
   const [open, setOpen] = useState(false);
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
   const rootRef = useDismissibleLayer<HTMLDivElement>({ open, onDismiss: () => setOpen(false) });
-  const matches = options.filter((option) => String(option["[Label]"]).toLowerCase().includes(search.toLowerCase())).slice(0, 100);
+  const selected = useMemo(() => new Set(values), [values]);
+  const query = search.trim().toLowerCase();
+  const groups = useMemo<ProjectGroup[]>(() => {
+    const byJob = new Map<string, FilterOption[]>();
+    options.forEach((option) => {
+      const jobNumber = optionText(option, "JobNumber") || "Unassigned";
+      const existing = byJob.get(jobNumber);
+      if (existing) existing.push(option);
+      else byJob.set(jobNumber, [option]);
+    });
+
+    return [...byJob.entries()]
+      .map(([jobNumber, projects]) => {
+        const sortedProjects = [...projects].sort((left, right) =>
+          optionText(left, "SubJobNumber").localeCompare(optionText(right, "SubJobNumber")) ||
+          optionText(left, "Label").localeCompare(optionText(right, "Label")),
+        );
+        const names = sortedProjects.map((project) => optionText(project, "JobName")).filter(Boolean);
+        const title = names.sort((left, right) => left.length - right.length || left.localeCompare(right))[0] || optionText(sortedProjects[0], "Label") || jobNumber;
+        return { jobNumber, title, projects: sortedProjects };
+      })
+      .filter((group) => {
+        if (!query) return true;
+        return (
+          group.jobNumber.toLowerCase().includes(query) ||
+          group.title.toLowerCase().includes(query) ||
+          group.projects.some((project) =>
+            [optionText(project, "Label"), optionText(project, "SubJobNumber"), optionText(project, "JobSubJob")]
+              .join(" ")
+              .toLowerCase()
+              .includes(query),
+          )
+        );
+      })
+      .sort((left, right) => left.jobNumber.localeCompare(right.jobNumber, undefined, { numeric: true }));
+  }, [options, query]);
+  const selectedLabels = useMemo(() => {
+    const selectedOptions = options.filter((option) => selected.has(optionText(option, "Value")));
+    return selectedOptions.slice(0, 2).map((option) => optionText(option, "Label"));
+  }, [options, selected]);
+  const triggerText = values.length === 0 ? "All projects" : values.length === 1 ? selectedLabels[0] || "1 project selected" : `${values.length} projects selected`;
+
+  const toggleProject = (projectId: string) => {
+    onChange(selected.has(projectId) ? values.filter((item) => item !== projectId) : [...values, projectId]);
+  };
+
+  const toggleGroup = (group: ProjectGroup) => {
+    const groupIds = group.projects.map((project) => optionText(project, "Value")).filter(Boolean);
+    const everySelected = groupIds.every((projectId) => selected.has(projectId));
+    onChange(everySelected ? values.filter((item) => !groupIds.includes(item)) : [...new Set([...values, ...groupIds])]);
+  };
 
   return (
     <div ref={rootRef} className="filter-field project-filter">
       <span>Project</span>
-      <div className="project-search">
-        <Search size={16} />
-        <input
-          value={search}
-          onFocus={() => setOpen(true)}
-          onChange={(event) => {
-            setSearch(event.target.value);
-            onChange(undefined);
-            setOpen(true);
-          }}
-          placeholder="Search projects"
-        />
-        {value ? (
-          <button
-            className="clear-project"
-            type="button"
-            title="Clear project"
-            onClick={() => {
-              onChange(undefined);
-              setSearch("");
-              setOpen(false);
-            }}
-          >
-            <X size={15} />
-          </button>
-        ) : null}
+      <div className={`project-picker${open ? " open" : ""}`}>
+        <button type="button" className="project-picker-trigger" aria-expanded={open} onClick={() => setOpen((current) => !current)}>
+          <span>{triggerText}</span>
+          <ChevronDown size={15} />
+        </button>
         {open ? (
-          <div className="project-options" role="listbox">
-            {matches.map((option) => (
-              <button
-                type="button"
-                key={String(option["[Value]"])}
-                onMouseDown={(event) => event.preventDefault()}
-                onClick={() => {
-                  onChange(String(option["[Value]"]));
-                  setSearch(String(option["[Label]"]));
-                  setOpen(false);
-                }}
-              >
-                {String(option["[Label]"])}
+          <div className="project-options">
+            <label className="filter-search">
+              <Search size={15} />
+              <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search job, subjob, or project" />
+            </label>
+            <div className="project-groups">
+              {groups.map((group) => {
+                const groupIds = group.projects.map((project) => optionText(project, "Value")).filter(Boolean);
+                const selectedCount = groupIds.filter((projectId) => selected.has(projectId)).length;
+                const groupOpen = openGroups[group.jobNumber] ?? Boolean(query);
+                return (
+                  <section key={group.jobNumber} className="project-group">
+                    <div className="project-group-row">
+                      <label className="project-group-check">
+                        <input
+                          type="checkbox"
+                          aria-label={`Select all subjobs for ${group.title}`}
+                          checked={selectedCount === groupIds.length && groupIds.length > 0}
+                          ref={(input) => {
+                            if (input) input.indeterminate = selectedCount > 0 && selectedCount < groupIds.length;
+                          }}
+                          onChange={() => toggleGroup(group)}
+                        />
+                      </label>
+                      <button
+                        type="button"
+                        className="project-group-toggle"
+                        onClick={() => setOpenGroups((current) => ({ ...current, [group.jobNumber]: !groupOpen }))}
+                      >
+                        <span>
+                          <b>{group.title}</b>
+                          <small>{group.jobNumber}</small>
+                        </span>
+                        <span className="project-group-count">{selectedCount ? `${selectedCount}/` : ""}{group.projects.length}</span>
+                        <ChevronDown size={15} className={groupOpen ? "open" : ""} />
+                      </button>
+                    </div>
+                    {groupOpen ? (
+                      <div className="project-subjobs">
+                        {group.projects.map((project) => {
+                          const projectId = optionText(project, "Value");
+                          const checked = selected.has(projectId);
+                          const subJob = optionText(project, "SubJobNumber") || optionText(project, "JobSubJob") || projectId;
+                          return (
+                            <label key={projectId} className="project-subjob-option">
+                              <input type="checkbox" checked={checked} onChange={() => toggleProject(projectId)} />
+                              <span>
+                                <b>{subJob}</b>
+                                {optionText(project, "Label")}
+                              </span>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    ) : null}
+                  </section>
+                );
+              })}
+            </div>
+            {groups.length === 0 ? <p>No matching projects</p> : null}
+            {values.length > 0 ? (
+              <button type="button" className="clear-filter" onClick={() => onChange([])}>
+                Clear project selection
               </button>
-            ))}
-            {matches.length === 0 ? <p>No matching projects</p> : null}
+            ) : null}
           </div>
         ) : null}
       </div>
@@ -242,7 +331,7 @@ function Dashboard({
 }) {
   const [mode, setMode] = useState<DashboardMode>("project");
   const [divisionIds, setDivisionIds] = useState<string[]>([]);
-  const [projectId, setProjectId] = useState<string | undefined>(undefined);
+  const [projectIds, setProjectIds] = useState<string[]>([]);
   const [tableSearch, setTableSearch] = useState("");
   const [focusedVendorKey, setFocusedVendorKey] = useState<string | null>(null);
   const [hovered, setHovered] = useState<HoveredVendor | null>(null);
@@ -257,9 +346,9 @@ function Dashboard({
     () => ({
       companies: companyIds,
       divisions: divisionIds,
-      projects: projectId ? [projectId] : [],
+      projects: projectIds,
     }),
-    [companyIds, divisionIds, projectId],
+    [companyIds, divisionIds, projectIds],
   );
 
   const vendorRequest = useMemo(() => vendorRisk(filters, mode), [filters, mode]);
@@ -330,7 +419,8 @@ function Dashboard({
   const tooltipMode: DashboardMode = mode === "project" && filters.projects.length > 0 ? "project" : "vendor";
   const divisionOptions = optionRows.filter((row) => row["[Type]"] === "division").sort((left, right) => String(left["[Value]"]).localeCompare(String(right["[Value]"])));
   const projectOptions = optionRows.filter((row) => row["[Type]"] === "project");
-  const selectedProject = projectOptions.find((option) => String(option["[Value]"]) === projectId);
+  const selectedProjectLabels = projectOptions.filter((option) => projectIds.includes(String(option["[Value]"]))).map((option) => String(option["[Label]"]));
+  const selectedProjectSubtitle = projectIds.length === 1 ? selectedProjectLabels[0] : projectIds.length > 1 ? `${projectIds.length} selected projects` : "";
 
   const cancelTooltipClose = () => {
     if (closeTooltipTimer.current) window.clearTimeout(closeTooltipTimer.current);
@@ -391,7 +481,7 @@ function Dashboard({
               onClick={() => {
                 onCompanyChange([]);
                 setDivisionIds([]);
-                setProjectId(undefined);
+                setProjectIds([]);
                 setTableSearch("");
                 setFocusedVendorKey(null);
               }}
@@ -414,7 +504,7 @@ function Dashboard({
         <div className="filters">
           <MultiSelectFilter label="Company" values={companyIds} options={optionRows.filter((row) => row["[Type]"] === "company")} onChange={onCompanyChange} />
           <MultiSelectFilter label="CSI Division" values={divisionIds} options={divisionOptions} onChange={setDivisionIds} />
-          <ProjectFilter value={projectId} options={projectOptions} onChange={setProjectId} />
+          <ProjectFilter values={projectIds} options={projectOptions} onChange={setProjectIds} />
         </div>
       </section>
       <section className="content-grid">
@@ -422,7 +512,11 @@ function Dashboard({
           <div className="panel-heading">
             <div>
               <h2>Submission Time vs Change Rate</h2>
-              {selectedProject ? <p className="chart-subtitle">{String(selectedProject["[Label]"])}</p> : null}
+              {selectedProjectSubtitle ? <p className="chart-subtitle">{selectedProjectSubtitle}</p> : null}
+            </div>
+            <div className="scatter-legend-stack">
+              <ScatterLegend />
+              <ScatterDetailsButton context="monitoring" />
             </div>
           </div>
           {scatterTable ? (
@@ -532,10 +626,12 @@ export default function App() {
   const optionRows = toRecordRows(options.data?.status === "success" ? options.data.table : undefined);
   const companyOptions = optionRows.filter((row) => row["[Type]"] === "company");
   const refreshDateRow = toRecordRows(refreshDateResult.data?.status === "success" ? refreshDateResult.data.table : undefined)[0];
-  const selectedCompanyLabel = useMemo(() => {
-    if (companyIds.length !== 1) return "Alberici";
-    const selected = companyOptions.find((option) => String(option["[Value]"]) === companyIds[0]);
-    return text(selected?.["[Label]"]) || "Alberici";
+  const selectedCompanyLabels = useMemo(() => {
+    const allKnownSelected = companyOptions.length > 0 && companyIds.length === companyOptions.length;
+    if (companyIds.length === 0 || allKnownSelected) return ["Alberici", "Flintco"];
+    return companyIds
+      .map((companyId) => text(companyOptions.find((option) => String(option["[Value]"]) === companyId)?.["[Label]"]))
+      .filter(Boolean);
   }, [companyIds, companyOptions]);
 
   return (
@@ -543,7 +639,7 @@ export default function App() {
       <div className="app-frame">
         <aside className="side-nav">
           <div className="side-brand">
-            <CompanyLogo companyLabel={selectedCompanyLabel} className="side-brand-logo" />
+            <CompanyLogo companyLabels={selectedCompanyLabels.length ? selectedCompanyLabels : ["Alberici", "Flintco"]} className="side-brand-logo" />
             <div className="side-brand-copy">
               <b>Vendor Analytics</b>
               <p>{refreshDateRow?.["[Refresh Date]"] ? String(refreshDateRow["[Refresh Date]"]) : "Loading data date..."}</p>

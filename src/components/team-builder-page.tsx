@@ -4,6 +4,7 @@ import type { DataTable, InteractionEvent } from "@microsoft/fabric-visuals-core
 import { ChevronDown, CircleHelp, Download, FileUp, Search, X } from "lucide-react";
 import { ColumnDefinitionsDialog } from "@/components/column-definitions-dialog";
 import { PageHeader } from "@/components/page-header";
+import { ScatterDetailsButton, ScatterLegend } from "@/components/scatter-plot-guide";
 import { vendorAnalyticsColumns } from "@/components/vendor-analytics-columns";
 import { VendorCcoTooltip, type HoveredVendor } from "@/components/vendor-cco-tooltip";
 import { VendorAnalyticsTable, type VendorAnalyticsRow } from "@/components/vendor-analytics-table";
@@ -385,22 +386,31 @@ export function TeamBuilderPage({
               <p>All vendors in the current company context are shown until you select a CSI division or individual vendors.</p>
             )}
           </div>
-          <div className="team-chart">
-            <VegaVisual
-              spec={request.vegaLiteSpec}
-              data={chartData}
-              theme={theme}
-              onInteraction={(events: InteractionEvent[]) => {
-                const lastEvent = events.at(-1);
-                if (!lastEvent) return;
-                if (lastEvent.action === "clear") {
-                  setFocusedVendorKey(null);
-                  return;
-                }
-                const nextVendorKey = getVendorKeyFromInteraction(events);
-                setFocusedVendorKey((current) => (current === nextVendorKey ? null : nextVendorKey));
-              }}
-            />
+          <div className="team-chart-panel">
+            <div className="panel-heading">
+              <h2>Submission Time vs Change Rate</h2>
+              <div className="scatter-legend-stack">
+                <ScatterLegend />
+                <ScatterDetailsButton context="team" />
+              </div>
+            </div>
+            <div className="team-chart">
+              <VegaVisual
+                spec={request.vegaLiteSpec}
+                data={chartData}
+                theme={theme}
+                onInteraction={(events: InteractionEvent[]) => {
+                  const lastEvent = events.at(-1);
+                  if (!lastEvent) return;
+                  if (lastEvent.action === "clear") {
+                    setFocusedVendorKey(null);
+                    return;
+                  }
+                  const nextVendorKey = getVendorKeyFromInteraction(events);
+                  setFocusedVendorKey((current) => (current === nextVendorKey ? null : nextVendorKey));
+                }}
+              />
+            </div>
           </div>
           {unplottable.length > 0 ? (
             <p className="team-unplottable">

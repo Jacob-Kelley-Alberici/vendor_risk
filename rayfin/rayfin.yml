@@ -10,6 +10,7 @@ services:
       - http://localhost:5173
       - https://savvy-coral-5936e14cc9-northcentralus.webapp.fabricapps.net
       - https://ultra-quail-09dbfaf693-northcentralus.webapp.fabricapps.net
+      - https://gust-bluff-b9644e6a8f-northcentralus.webapp.fabricapps.net
   data:
     enabled: false
   storage:
